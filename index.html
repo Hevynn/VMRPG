@@ -1,0 +1,2501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>untitled // boot</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; font-family: 'Tahoma', 'MS Sans Serif', Geneva, sans-serif; font-size: 11px; }
+  body { background: #000; user-select: none; cursor: default; color: #000; }
+  #crt { position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.06) 0px, rgba(0,0,0,0.06) 1px, transparent 1px, transparent 3px);
+    mix-blend-mode: multiply; }
+  #vignette { position: fixed; inset: 0; pointer-events: none; z-index: 9998;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.35) 100%); }
+  .screen { position: fixed; inset: 0; display: none; }
+  .screen.active { display: block; }
+
+  #boot { background:#000; color:#c8c8c8; font-family:'Consolas','Courier New',monospace; padding:40px; font-size:14px; line-height:1.6; }
+  #bootlog { white-space:pre-wrap; }
+  .glitch { color:#c8c8c8; animation: glitchflash 0.18s; }
+  @keyframes glitchflash { 0%{color:#c8c8c8;} 30%{color:#f33;} 60%{color:#66f;} 100%{color:#c8c8c8;} }
+
+  .win { background:#c0c0c0; border-top:2px solid #fff; border-left:2px solid #fff;
+    border-right:2px solid #404040; border-bottom:2px solid #404040;
+    box-shadow:1px 1px 0 #000; position:absolute; min-width:200px; }
+  .win-inner { background:#c0c0c0;
+    border-top:1px solid #c0c0c0; border-left:1px solid #c0c0c0;
+    border-right:1px solid #808080; border-bottom:1px solid #808080; padding:4px; }
+  .titlebar { background:linear-gradient(90deg,#000080,#1084d0); color:#fff; padding:3px 4px;
+    display:flex; align-items:center; font-weight:bold; cursor:move; user-select:none; }
+  .titlebar.inactive { background:linear-gradient(90deg,#808080,#b5b5b5); }
+  .ttl { flex:1; padding-left:2px; font-size:11px; }
+  .x-btn { background:#c0c0c0; border-top:1px solid #fff; border-left:1px solid #fff;
+    border-right:1px solid #404040; border-bottom:1px solid #404040;
+    width:16px; height:14px; font-size:11px; line-height:1; cursor:pointer; padding:0; color:#000;
+    font-family:'Tahoma',sans-serif; font-weight:bold; }
+  .x-btn:active { border-top-color:#404040; border-left-color:#404040; border-right-color:#fff; border-bottom-color:#fff; }
+  .btn { background:#c0c0c0; padding:4px 14px; cursor:pointer; min-width:70px;
+    border-top:2px solid #fff; border-left:2px solid #fff;
+    border-right:2px solid #404040; border-bottom:2px solid #404040;
+    font-family:inherit; font-size:11px; outline:none; color:#000; }
+  .btn:active { border-top-color:#404040; border-left-color:#404040; border-right-color:#fff; border-bottom-color:#fff; }
+  .btn:focus { outline:1px dotted #000; outline-offset:-4px; }
+  .btn:disabled { color:#808080; cursor:not-allowed; }
+  .btn.small { padding:2px 8px; min-width:0; }
+  .btn.primary { background:#3060c0; color:#fff; }
+  .input-field { background:#fff; padding:2px 4px;
+    font-family:inherit; font-size:11px;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff;
+    outline:none; color:#000; }
+
+  #login { background:#008080; }
+  .login-window { width:320px; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); }
+  .login-row { display:flex; gap:12px; align-items:center; padding:10px 12px; }
+  .login-row+.login-row { border-top:1px dashed #808080; }
+  .portrait { width:56px; height:56px; background:#000;
+    border-top:2px solid #404040; border-left:2px solid #404040;
+    border-right:2px solid #fff; border-bottom:2px solid #fff;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; }
+  .portrait:hover { outline:2px solid #ffe66d; outline-offset:-2px; }
+  .portrait.locked { opacity:0.55; cursor:not-allowed; }
+  .portrait.locked:hover { outline:2px solid #800; outline-offset:-2px; }
+  .info b { font-size:13px; }
+  .info .meta { color:#606060; font-size:11px; }
+  .login-status { padding:2px 12px 8px; font-size:11px; color:#000080; min-height:18px; }
+
+  #desktop { background:#008080; overflow:hidden; }
+  #wallpaper { position:absolute; inset:0; z-index:0; pointer-events:none; }
+  #wallpaper svg { width:100%; height:100%; image-rendering:pixelated; }
+
+  .desktop-icons { position:absolute; top:6px; left:6px;
+    display:grid; grid-template-columns:80px 80px 80px; gap:4px; z-index:2; }
+  .icon { display:flex; flex-direction:column; align-items:center;
+    width:80px; padding:4px; cursor:pointer; gap:2px;
+    color:white; text-align:center; font-size:11px; text-shadow:1px 1px 0 #000; }
+  .icon:hover .lbl { background:rgba(0,0,128,0.65); outline:1px dotted #fff; }
+  .icon svg { width:32px; height:32px; image-rendering:pixelated; flex-shrink:0; }
+  .icon .lbl { padding:1px 3px; line-height:1.2; }
+  .icon.blink .lbl { animation:blinklbl 1.4s infinite; }
+  @keyframes blinklbl { 0%,100%{background:transparent;} 50%{background:#000080;} }
+  .icon.spawned svg { animation:pop 0.5s ease-out; }
+  @keyframes pop { 0%{transform:scale(0);} 70%{transform:scale(1.18);} 100%{transform:scale(1);} }
+
+  .pet { position:absolute; width:32px; height:32px;
+    image-rendering:pixelated; cursor:pointer;
+    transition:left 4s linear,top 4s linear; z-index:3; }
+  .pet:hover { filter:brightness(1.15); }
+
+  .taskbar { position:fixed; bottom:0; left:0; right:0; height:28px;
+    background:#c0c0c0; border-top:1px solid #fff;
+    display:flex; align-items:center; gap:4px; padding:2px; z-index:100; }
+  .start-btn { background:#c0c0c0; padding:2px 10px;
+    border-top:2px solid #fff; border-left:2px solid #fff;
+    border-right:2px solid #404040; border-bottom:2px solid #404040;
+    font-weight:bold; cursor:pointer; font-size:11px;
+    display:flex; align-items:center; gap:4px; }
+  .start-btn.active,.start-btn:active {
+    border-top-color:#404040; border-left-color:#404040; border-right-color:#fff; border-bottom-color:#fff; }
+  #taskbarWindows { display:flex; gap:2px; flex:1; overflow:hidden; }
+  .tb-win { background:#c0c0c0; padding:2px 8px; cursor:pointer; font-size:11px;
+    border-top:1px solid #fff; border-left:1px solid #fff;
+    border-right:1px solid #404040; border-bottom:1px solid #404040;
+    display:flex; align-items:center; gap:4px;
+    max-width:160px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .tb-win.active { border-top-color:#404040; border-left-color:#404040; border-right-color:#fff; border-bottom-color:#fff; background:#a0a0a0; }
+  .tb-tray { display:flex; gap:6px; align-items:center; padding:2px 8px;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff; margin-left:auto; }
+  .tb-bytes { font-size:11px; color:#000080; font-weight:bold; }
+  .tb-icon { width:14px; height:14px; image-rendering:pixelated; cursor:pointer; }
+  .clock { padding:2px 6px; min-width:64px; text-align:center; font-size:11px; }
+
+  .start-menu { position:fixed; bottom:28px; left:2px; width:200px; background:#c0c0c0;
+    border-top:2px solid #fff; border-left:2px solid #fff;
+    border-right:2px solid #404040; border-bottom:2px solid #404040;
+    box-shadow:2px 0 0 #000; z-index:200; display:none; }
+  .start-menu.open { display:block; }
+  .start-menu .banner { background:linear-gradient(180deg,#000080,#1084d0); color:#fff;
+    padding:6px 8px; writing-mode:vertical-rl; transform:rotate(180deg);
+    position:absolute; left:0; top:0; bottom:0; width:22px;
+    font-size:14px; font-weight:bold; letter-spacing:2px; }
+  .start-menu ul { list-style:none; padding:4px 4px 4px 26px; }
+  .start-menu li { padding:6px 8px; cursor:pointer; display:flex; gap:8px; align-items:center; font-size:12px; }
+  .start-menu li:hover { background:#000080; color:#fff; }
+  .start-menu li.sep { border-top:1px solid #808080; padding:2px; cursor:default; }
+  .start-menu li.sep:hover { background:transparent; color:inherit; }
+  .start-menu li svg { width:18px; height:18px; image-rendering:pixelated; flex-shrink:0; }
+
+  .term-app { width:580px; height:380px; display:flex; flex-direction:column; }
+  .terminal { background:#000; color:#c8c8c8;
+    font-family:'Consolas','Courier New',monospace; font-size:13px;
+    padding:6px; flex:1; overflow-y:auto; white-space:pre-wrap; line-height:1.4; }
+  .term-prompt { color:#66ff66; }
+  .term-locked { color:#404040; }
+  .term-warn { color:#ffae44; }
+  .term-error { color:#ff6666; }
+  .term-special { color:#aa88ff; }
+  .term-ghost { color:#4488ff; font-style:italic; }
+  .term-input-row { display:flex; background:#000; padding:0 6px 6px;
+    font-family:'Consolas','Courier New',monospace; font-size:13px; }
+  .term-input-row span { color:#66ff66; padding-right:4px; }
+  .term-input-row input { flex:1; background:transparent; border:none; outline:none;
+    color:#fff; font-family:inherit; font-size:inherit; caret-color:#c8c8c8; }
+
+  .mail-app { display:flex; width:600px; height:400px; background:#fff;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff; }
+  .mail-list { width:200px; border-right:1px solid #808080; overflow-y:auto; background:#fff; }
+  .mail-item { padding:6px 8px; border-bottom:1px solid #e0e0e0; cursor:pointer; font-size:11px; }
+  .mail-item.unread { font-weight:bold; }
+  .mail-item.unread::before { content:'● '; color:#000080; }
+  .mail-item.selected { background:#000080; color:#fff; }
+  .mail-item .subj { display:block; }
+  .mail-item .from { color:#606060; font-size:10px; font-weight:normal; }
+  .mail-item.selected .from { color:#b0b0ff; }
+  .mail-body { flex:1; padding:12px; overflow-y:auto; font-size:12px; line-height:1.6; white-space:pre-wrap; color:#000; }
+  .mail-empty { color:#808080; text-align:center; padding:60px 20px; }
+  .mail-header { border-bottom:1px solid #c0c0c0; padding-bottom:8px; margin-bottom:12px; font-size:11px; line-height:1.5; }
+  .mail-header b { display:inline-block; min-width:60px; color:#404040; font-weight:normal; }
+
+  .files-app { width:500px; min-height:320px; background:#fff;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff;
+    display:flex; flex-direction:column; }
+  .files-toolbar { background:#c0c0c0; padding:4px; display:flex; gap:4px; border-bottom:1px solid #808080; }
+  .files-path { padding:4px 8px; background:#fff; font-family:'Consolas',monospace; border-bottom:1px solid #808080; font-size:11px; }
+  .files-list { flex:1; padding:10px; display:flex; flex-wrap:wrap; gap:6px; align-content:flex-start; }
+  .file-item { width:76px; padding:4px; cursor:pointer; text-align:center; font-size:10px; }
+  .file-item:hover .file-lbl { background:#000080; color:#fff; }
+  .file-item svg { width:32px; height:32px; image-rendering:pixelated; }
+  .file-item.locked { opacity:0.55; }
+  .file-lbl { padding:1px 3px; word-break:break-all; line-height:1.2; }
+
+  .notepad-app { width:480px; height:360px; background:#fff;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff;
+    padding:10px; overflow-y:auto;
+    font-family:'Consolas','Courier New',monospace;
+    font-size:12px; white-space:pre-wrap; line-height:1.6; color:#000; }
+  .note-list { display:flex; flex-direction:column; gap:2px; }
+  .note-link { padding:4px 6px; cursor:pointer; }
+  .note-link:hover { background:#000080; color:#fff; }
+  .note-back { color:#000080; cursor:pointer; padding:2px 6px; margin-bottom:8px; display:inline-block; }
+  .note-back:hover { background:#000080; color:#fff; }
+
+  .recycle-app { width:380px; min-height:240px; padding:10px; background:#fff;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff; }
+  .recycle-app .file-item { width:90px; }
+
+  /* GARDEN */
+  .garden-app { width:520px; padding:10px; background:#88aa55; border-top:1px solid #808080; border-left:1px solid #808080; border-right:1px solid #fff; border-bottom:1px solid #fff; }
+  .garden-head { background:#c0c0c0; padding:6px 8px; margin-bottom:8px; font-size:11px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; border:1px inset #808080; }
+  .garden-head .pill { background:#fff; padding:1px 8px; border:1px inset #808080; }
+  .garden-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:8px; background:#5a8030; border:2px inset #404040; }
+  .plot { aspect-ratio:1; background:#5a3a1c; border:2px solid #3a2810;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    position:relative; overflow:hidden; box-shadow:inset 0 0 0 1px #4a2810; }
+  .plot:hover { filter:brightness(1.15); }
+  .plot.empty::before { content:'+'; color:#7a5a3c; font-size:24px; font-weight:bold; }
+  .plot.ready { box-shadow:inset 0 0 0 2px #ffd700, 0 0 8px #ffd700; }
+  .plot svg { width:60%; height:60%; image-rendering:pixelated; }
+  .plot .progress { position:absolute; bottom:0; left:0; right:0; height:3px; background:#fff; }
+  .plot .progress-bar { height:100%; background:#5fbf5f; transition:width 0.5s; }
+  .plot .ready-tag { position:absolute; top:2px; right:2px; background:#ffd700; color:#000; font-size:9px; padding:1px 3px; font-weight:bold; }
+  .seed-picker { padding:10px; background:#c0c0c0; }
+  .seed-picker .seed-opt { display:flex; gap:8px; align-items:center; padding:6px; cursor:pointer; border-bottom:1px dashed #808080; }
+  .seed-picker .seed-opt:hover { background:#000080; color:#fff; }
+  .seed-picker .seed-opt svg { width:24px; height:24px; image-rendering:pixelated; }
+  .seed-picker .seed-opt.disabled { opacity:0.4; cursor:not-allowed; }
+  .seed-picker .seed-opt.disabled:hover { background:transparent; color:inherit; }
+
+  /* MARKET */
+  .market-app { width:480px; padding:10px; background:#fff;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff; }
+  .market-header { padding:6px; background:linear-gradient(90deg,#1f8040,#5fbf5f); color:#fff; font-weight:bold; margin-bottom:8px; display:flex; justify-content:space-between; }
+  .market-row { display:flex; gap:10px; padding:6px; border-bottom:1px dashed #c0c0c0; align-items:center; font-size:11px; }
+  .market-row svg { width:32px; height:32px; image-rendering:pixelated; flex-shrink:0; }
+  .market-row .info { flex:1; }
+  .market-row .info b { font-size:12px; display:block; }
+  .market-row .info .desc { color:#606060; font-size:10px; line-height:1.3; }
+  .market-row .price { color:#008000; font-weight:bold; min-width:55px; text-align:right; }
+  .market-row .price.up { color:#008000; }
+  .market-row .price.down { color:#a00; }
+  .market-row .qty { font-size:10px; color:#606060; min-width:40px; text-align:right; }
+
+  /* MINING */
+  .mining-app { width:460px; padding:10px; background:#1a1218;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff; }
+  .mining-head { background:#c0c0c0; padding:6px; margin-bottom:8px; font-size:11px; display:flex; justify-content:space-between; }
+  .mining-cave { position:relative; height:240px; background:linear-gradient(180deg,#3a2840,#1a1018);
+    border:2px inset #404040; overflow:hidden; cursor:pointer; }
+  .mining-cave svg.bg { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; }
+  .mining-rock { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:100px; height:100px; image-rendering:pixelated; cursor:pointer;
+    transition:transform 0.1s; }
+  .mining-rock:hover { transform:translate(-50%,-50%) scale(1.05); }
+  .mining-rock:active { transform:translate(-50%,-50%) scale(0.95); }
+  .mining-pop { position:absolute; color:#ffe066; font-weight:bold; font-size:14px;
+    pointer-events:none; animation:popup 1s forwards;
+    text-shadow:1px 1px 0 #000; font-family:'Consolas',monospace; }
+  @keyframes popup { 0%{opacity:1; transform:translateY(0);} 100%{opacity:0; transform:translateY(-40px);} }
+  .mining-foot { padding:6px; font-size:11px; color:#888; text-align:center; }
+
+  /* AUTOMATION */
+  .auto-app { width:460px; padding:10px; background:#c0c0c0; }
+  .auto-row { display:flex; gap:10px; padding:8px; background:#fff; border:1px inset #808080; margin-bottom:6px; align-items:center; font-size:11px; }
+  .auto-row svg { width:32px; height:32px; image-rendering:pixelated; flex-shrink:0; }
+  .auto-row.active { background:#e8f8e0; border-color:#5fbf5f; }
+  .auto-row.locked { opacity:0.5; }
+  .auto-row .info { flex:1; }
+  .auto-row .info b { font-size:12px; display:block; }
+  .auto-row .info .desc { color:#606060; font-size:10px; line-height:1.3; }
+  .auto-row .info .meta { color:#3060c0; font-size:10px; margin-top:2px; }
+  .toggle { position:relative; width:44px; height:22px; background:#808080;
+    border:2px inset #404040; cursor:pointer; flex-shrink:0; }
+  .toggle.on { background:#5fbf5f; border-style:outset; border-color:#80e080; }
+  .toggle::after { content:''; position:absolute; top:1px; left:1px; width:14px; height:14px;
+    background:#c0c0c0; border:1px outset #fff; transition:left 0.2s; }
+  .toggle.on::after { left:24px; }
+
+  /* AQUARIUM */
+  .aqua-app { width:480px; padding:10px; background:#003355;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff; }
+  .aqua-head { background:#c0c0c0; padding:6px; margin-bottom:8px; font-size:11px; display:flex; justify-content:space-between; }
+  .aqua-tank { position:relative; height:260px; background:linear-gradient(180deg,#4a90d0,#1a4080);
+    border:3px solid #604020; overflow:hidden; cursor:crosshair; }
+  .aqua-tank::before { content:''; position:absolute; inset:0;
+    background:repeating-linear-gradient(0deg,transparent 0,transparent 8px,rgba(255,255,255,0.05) 8px,rgba(255,255,255,0.05) 9px);
+    pointer-events:none; }
+  .fish-sprite { position:absolute; width:32px; height:24px; image-rendering:pixelated;
+    transition:left 4s linear,top 4s linear; cursor:pointer; }
+  .fish-sprite:hover { filter:brightness(1.3); }
+  .aqua-bottom { position:absolute; bottom:0; left:0; right:0; height:18px; background:#604020;
+    border-top:2px solid #804830; }
+  .aqua-bottom svg { position:absolute; image-rendering:pixelated; }
+
+  /* TASK MANAGER */
+  .taskmgr { width:460px; padding:4px; background:#c0c0c0; }
+  .tm-head { display:flex; gap:6px; padding:4px; align-items:center; font-size:11px; }
+  .tm-head .pill { background:#fff; padding:1px 8px; border:1px inset #808080; }
+  .tm-table { background:#fff; border:1px inset #808080; padding:4px; max-height:320px; overflow-y:auto; font-family:'Consolas',monospace; font-size:11px; }
+  .tm-row { display:grid; grid-template-columns:2.5fr 1fr 0.7fr 0.7fr; gap:6px; padding:2px 4px; }
+  .tm-row.hdr { font-weight:bold; border-bottom:1px solid #c0c0c0; padding-bottom:4px; margin-bottom:4px; }
+  .tm-row.frozen { color:#f44; }
+  .tm-row.ghost { color:#48f; font-style:italic; }
+  .tm-status-running { color:#080; }
+  .tm-status-stopped { color:#888; }
+
+  .settings-app { width:380px; padding:12px; background:#c0c0c0; }
+  .settings-section { margin-bottom:12px; }
+  .settings-section h3 { font-size:12px; margin-bottom:6px; padding-bottom:2px; border-bottom:1px solid #808080; }
+  .settings-row { display:flex; align-items:center; padding:4px 0; gap:8px; font-size:11px; }
+  .wallpaper-options { display:flex; gap:6px; flex-wrap:wrap; }
+  .wallpaper-option { width:64px; height:40px; cursor:pointer; border:2px solid transparent; image-rendering:pixelated; }
+  .wallpaper-option.selected { border-color:#ffe66d; }
+
+  .shop-app { width:440px; padding:10px; background:#fff;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff; }
+  .shop-header { padding:6px; background:linear-gradient(90deg,#1084d0,#80c0f0); color:#fff; font-weight:bold; margin-bottom:8px; display:flex; justify-content:space-between; }
+  .shop-tabs { display:flex; gap:2px; margin-bottom:6px; }
+  .shop-tab { padding:4px 10px; background:#c0c0c0; border:1px outset #fff; cursor:pointer; font-size:11px; }
+  .shop-tab.active { background:#a0a0a0; border-style:inset; }
+  .shop-item { display:flex; gap:10px; padding:6px; border-bottom:1px dashed #c0c0c0; align-items:center; font-size:11px; }
+  .shop-item svg { width:32px; height:32px; image-rendering:pixelated; flex-shrink:0; }
+  .shop-item .info { flex:1; }
+  .shop-item .info b { font-size:12px; display:block; }
+  .shop-item .info .desc { color:#606060; font-size:10px; line-height:1.3; margin-top:2px; }
+  .shop-item .price { color:#008000; font-weight:bold; min-width:60px; text-align:right; }
+  .shop-item.owned .price { color:#808080; }
+  .shop-item.locked { opacity:0.55; }
+
+  .inv-app { width:380px; min-height:240px; padding:10px; background:#fff;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff; }
+  .inv-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:2px; padding:4px; background:#c0c0c0; }
+  .inv-slot { aspect-ratio:1; background:#fff; border:1px inset #808080;
+    display:flex; align-items:center; justify-content:center; position:relative; }
+  .inv-slot svg { width:24px; height:24px; image-rendering:pixelated; }
+  .inv-slot .qty { position:absolute; bottom:1px; right:2px; font-size:9px; font-weight:bold; }
+  .inv-empty { color:#808080; padding:16px; text-align:center; font-style:italic; }
+
+  .about-app { width:360px; padding:16px; background:#c0c0c0; text-align:center; font-size:11px; line-height:1.6; }
+  .about-app .logo { font-size:24px; font-weight:bold; color:#000080; margin-bottom:4px; letter-spacing:4px; }
+  .about-app .ver { color:#606060; margin-bottom:12px; }
+  .about-app hr { border:none; border-top:1px solid #808080; margin:8px 0; }
+
+  .ach-app { width:360px; padding:12px; background:#fff;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff; max-height:360px; overflow-y:auto; }
+  .ach-row { display:flex; gap:8px; padding:6px; border-bottom:1px dashed #c0c0c0; align-items:center; font-size:11px; }
+  .ach-row svg { width:22px; height:22px; image-rendering:pixelated; flex-shrink:0; }
+  .ach-row .lbl b { display:block; }
+  .ach-row .lbl .desc { color:#606060; font-size:10px; }
+  .ach-row.locked { opacity:0.4; }
+
+  .text-viewer { width:460px; max-height:380px; background:#fff;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff;
+    padding:12px; overflow-y:auto;
+    font-family:'Consolas','Courier New',monospace;
+    font-size:12px; white-space:pre-wrap; line-height:1.6; color:#000; }
+  .cat-viewer { width:280px; padding:20px; background:#fff;
+    border-top:1px solid #808080; border-left:1px solid #808080;
+    border-right:1px solid #fff; border-bottom:1px solid #fff; text-align:center; }
+  .cat-viewer svg { width:120px; height:120px; image-rendering:pixelated; }
+  .cat-viewer .cap { margin-top:10px; font-size:11px; color:#606060; }
+
+  .dialog { width:300px; }
+  .dialog .body { padding:16px; font-size:11px; min-height:60px; line-height:1.5; }
+  .dialog .actions { padding:8px; display:flex; gap:6px; justify-content:flex-end; border-top:1px solid #808080; }
+
+  .toast { position:fixed; right:16px; bottom:40px; z-index:9000;
+    background:#c0c0c0; padding:8px 14px;
+    border-top:2px solid #fff; border-left:2px solid #fff;
+    border-right:2px solid #404040; border-bottom:2px solid #404040;
+    font-size:11px; box-shadow:1px 1px 0 #000;
+    animation:toastIn 0.4s, toastOut 0.4s 3.5s forwards;
+    display:flex; gap:8px; align-items:center; }
+  .toast svg { width:20px; height:20px; image-rendering:pixelated; }
+  @keyframes toastIn { from{transform:translateY(40px); opacity:0;} to{transform:translateY(0); opacity:1;} }
+  @keyframes toastOut { to{transform:translateY(40px); opacity:0;} }
+
+  .flicker { animation:flicker 0.22s; }
+  @keyframes flicker { 0%,100%{filter:none;} 25%{filter:brightness(1.5) contrast(1.2) hue-rotate(8deg);} 50%{filter:brightness(0.5) contrast(1.4);} 75%{filter:brightness(1.2) hue-rotate(-12deg);} }
+
+  .twinkle { animation:twinkle 3s ease-in-out infinite; }
+  @keyframes twinkle { 0%,100%{opacity:0.7;} 50%{opacity:0.2;} }
+  .lit-window { animation:lit 7s ease-in-out infinite; }
+  @keyframes lit { 0%,100%{opacity:1;} 92%{opacity:1;} 96%{opacity:0.4;} }
+
+  .car-anim { animation:driveBy 28s linear infinite; }
+  @keyframes driveBy { 0%{transform:translateX(-30px);} 100%{transform:translateX(360px);} }
+  .car-anim2 { animation:driveBy2 36s linear infinite; }
+  @keyframes driveBy2 { 0%{transform:translateX(360px);} 100%{transform:translateX(-30px);} }
+  .smoke { animation:rise 6s ease-out infinite; transform-origin:bottom; }
+  @keyframes rise { 0%{opacity:0.6; transform:translateY(0) scale(0.6);} 100%{opacity:0; transform:translateY(-30px) scale(1.6);} }
+  .blink-tower { animation:blinkTower 1.5s steps(2) infinite; }
+  @keyframes blinkTower { 0%,40%{opacity:1;} 50%,100%{opacity:0;} }
+  .shooting-star { animation:shoot 3s linear; }
+  @keyframes shoot { 0%{opacity:0;} 5%{opacity:1;} 100%{opacity:0; transform:translate(80px,40px);} }
+  .water-ripple { animation:ripple 4s ease-in-out infinite; }
+  @keyframes ripple { 0%,100%{opacity:0.4;} 50%{opacity:0.7;} }
+  .bubble { animation:bubble 4s ease-in infinite; }
+  @keyframes bubble { 0%{transform:translateY(0); opacity:0.6;} 100%{transform:translateY(-200px); opacity:0;} }
+</style>
+</head>
+<body>
+<div id="vignette"></div>
+<div id="crt"></div>
+
+<div id="boot" class="screen active"><pre id="bootlog"></pre></div>
+
+<div id="login" class="screen">
+  <div class="win login-window">
+    <div class="titlebar"><span class="ttl">Welcome</span></div>
+    <div class="win-inner">
+      <div class="login-row" id="loginGuest" style="cursor:pointer;">
+        <div class="portrait">
+          <svg viewBox="0 0 16 16" width="40" height="40" style="image-rendering:pixelated;">
+            <rect x="5" y="2" width="6" height="6" fill="#f0c090"/>
+            <rect x="6" y="3" width="1" height="1" fill="#000"/>
+            <rect x="9" y="3" width="1" height="1" fill="#000"/>
+            <rect x="6" y="6" width="4" height="1" fill="#a05030"/>
+            <rect x="3" y="9" width="10" height="6" fill="#3060a0"/>
+            <rect x="4" y="2" width="8" height="2" fill="#603020"/>
+          </svg>
+        </div>
+        <div class="info"><b>guest</b><br><span class="meta">last login: <span id="lastLoginText">never</span></span></div>
+      </div>
+      <div class="login-row" id="loginAdmin">
+        <div class="portrait locked">
+          <svg viewBox="0 0 16 16" width="40" height="40" style="image-rendering:pixelated;">
+            <rect x="4" y="3" width="8" height="8" fill="#404040"/>
+            <rect x="6" y="5" width="1" height="1" fill="#fff"/>
+            <rect x="9" y="5" width="1" height="1" fill="#fff"/>
+            <rect x="5" y="8" width="6" height="1" fill="#000"/>
+            <rect x="7" y="9" width="2" height="1" fill="#000"/>
+          </svg>
+        </div>
+        <div class="info" style="opacity:0.6;"><b>ADMIN</b><br><span class="meta">last login: 14 years ago</span></div>
+      </div>
+      <div class="login-status" id="loginStatus">click a user to log in.</div>
+    </div>
+  </div>
+</div>
+
+<div id="desktop" class="screen">
+  <div id="wallpaper"></div>
+  <div class="desktop-icons" id="desktopIcons"></div>
+  <div id="windows"></div>
+  <div class="start-menu" id="startMenu">
+    <div class="banner">untitled OS</div>
+    <ul id="startMenuList"></ul>
+  </div>
+  <div class="taskbar">
+    <div class="start-btn" id="startBtn">
+      <svg viewBox="0 0 12 12" width="14" height="14" style="image-rendering:pixelated;">
+        <rect x="0" y="0" width="5" height="5" fill="#f44"/>
+        <rect x="6" y="0" width="5" height="5" fill="#4d4"/>
+        <rect x="0" y="6" width="5" height="5" fill="#48f"/>
+        <rect x="6" y="6" width="5" height="5" fill="#fd4"/>
+      </svg>
+      start
+    </div>
+    <div id="taskbarWindows"></div>
+    <div class="tb-tray">
+      <span class="tb-bytes" id="tbBytes" title="bytes">0 B</span>
+      <svg class="tb-icon" id="tbSoundIcon" viewBox="0 0 16 16"></svg>
+      <div class="clock" id="clock">--:--</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =========================================================
+// CONTENT
+// =========================================================
+const README_TEXT = `hi.
+
+if you're reading this, the machine made it
+to you. the basics:
+
+- the apps on the desktop run things now.
+- the garden grows, the market sells, the
+  mine pays in bytes.
+- the terminal is for setting up automations
+  and small chores. you don't need to use it
+  much.
+- if you need to remember things, the notepad
+  app is on the desktop.
+
+— mara`;
+
+const NOTE_01 = `01 — things to remember
+
+- bread (the kind from the corner place)
+- coffee
+- batteries (AA again)
+- call dad back
+- the cable for the modem if i can find it`;
+
+const NOTE_02 = `02 — for the new arrival
+
+apps you'll want:
+
+  garden     — plant things, harvest things
+  market     — sell what you grow or mine
+  mine       — click rocks, get bytes
+  aquarium   — feed it bytes, it pays back
+  shop       — buy seeds and upgrades
+  automation — when you're tired of clicking
+
+terminal stuff (small chores):
+
+  daemon on harvest    — auto-harvest crops
+  daemon on mine       — slow auto-mining
+  daemon on sell <item>— auto-sell stockpile
+  daemons              — see what's running
+
+— m`;
+
+const NOTE_03 = `03 — for whoever finds this
+
+if you're reading this, you have the box.
+i'm sorry i couldn't keep it.
+
+things i wish someone had told me:
+  - the recycle bin isn't empty.
+  - check your mail in the morning, it's
+    different than at night.
+  - if you hear it humming, it's happy.
+  - don't —`;
+
+const MEETING_NOTES = `notes — tuesday
+
+- second disk readout was weird again. d says
+  it's nothing. i don't think it's nothing.
+- pick up coffee filters
+- if anyone asks: i'm fine.`;
+
+const EEL_NOTE = `from eel. — to whoever finds this.
+
+i lived here for a while. it was good. i made
+the cat in the recycle bin out of an old gif.
+it has a name but the box should tell you, not
+me.
+
+if you find this folder, it means you ran "tree"
+or you snuck into .private. either way, hi.
+
+be patient with the box. it loves you already
+even though it doesn't know how to say it.
+
+— eel`;
+
+const MARA_DAY1 = `From: M.
+Subject: hi. you got it.
+
+so the box made it to you. good.
+
+it's an old machine, but most of the apps still
+work. i set up the garden for you. there's a
+seed in your pocket. open the garden app on the
+desktop and click an empty plot to plant it.
+
+once it grows, harvest it and sell it at the
+market. that's the loop.
+
+if you get tired of clicking — and you will —
+the automation app lets you turn things on and
+leave them. setup is in the terminal but it's
+just one line per thing.
+
+— mara
+
+p.s. some files aren't files. don't delete
+anything without asking.`;
+
+const MARA_DAY2 = `From: M.
+Subject: morning
+
+so you came back. good.
+
+a few things:
+  - i sent berry seeds. check your shop.
+  - the mine has a starter pick. upgrade it
+    when you have the bytes.
+  - automation: try \`daemon on harvest\`
+    in the terminal. you'll see the toggle
+    in the automation app turn on.
+
+how's the desk treating you?
+
+— m`;
+
+const MARA_DAY3 = `From: M.
+Subject: re: doing fine
+
+if you found the aquarium, feed it. the fish
+are dumb but they pay rent.
+
+eel left some crystal seeds in their folder.
+those take a while but they sell for a lot.
+
+— m
+
+p.s. don't stay up too late. the box gets
+weirder past midnight.`;
+
+const FOR_YOU_TEXT = `hi.
+
+i didn't mean to startle you. mara said
+to be patient and i'm trying.
+
+i'm glad you're here.`;
+
+const ABOUT_TEXT = `untitled
+
+a small machine.
+ROM v2.13. kernel v0.5-old.
+
+handcrafted by people who left.
+maintained by something that didn't.`;
+
+// =========================================================
+// STATE
+// =========================================================
+const STATE_KEY = 'fishos_proto_v3';
+const FOR_YOU_DELAY_MS = 90 * 1000;
+
+const SEED_TYPES = {
+  basic:   { id:'basic',   name:'basic seed',   growMs:60000,  yields:'packet',        color:'#5fbf5f', icon:'sprout',  unlock:'start' },
+  berry:   { id:'berry',   name:'berry seed',   growMs:120000, yields:'berry',         color:'#cc4488', icon:'berry',   unlock:'mara2' },
+  crystal: { id:'crystal', name:'crystal seed', growMs:240000, yields:'crystal_shard', color:'#88aaff', icon:'crystal', unlock:'eel' },
+};
+
+const ITEMS = {
+  packet:        { name:'packet',        icon:'sprout',  basePrice:10 },
+  berry:         { name:'data berry',    icon:'berry',   basePrice:25 },
+  crystal_shard: { name:'crystal shard', icon:'crystal', basePrice:80 },
+  ore:           { name:'raw ore',       icon:'ore',     basePrice:15 },
+  fish_token:    { name:'fish token',    icon:'fishtok', basePrice:8 },
+};
+
+const PICK_LEVELS = [
+  { id:1, name:'starter pick',  min:1,  max:4,  cost:0 },
+  { id:2, name:'iron pick',     min:3,  max:8,  cost:200 },
+  { id:3, name:'crystal pick',  min:7,  max:18, cost:800 },
+  { id:4, name:'admin pick',    min:15, max:35, cost:3000 },
+];
+
+const FS_INITIAL = {
+  '/home/guest': { type:'dir' },
+  '/home/guest/README.txt': { type:'file', kind:'text', content:README_TEXT },
+  '/home/guest/notes': { type:'dir' },
+  '/home/guest/notes/01_grocery.txt': { type:'file', kind:'text', content:NOTE_01 },
+  '/home/guest/notes/02_apps.txt':    { type:'file', kind:'text', content:NOTE_02 },
+  '/home/guest/notes/03_for_whoever.txt': { type:'file', kind:'text', content:NOTE_03 },
+  '/home/guest/.private': { type:'dir', locked:true, hidden:true },
+  '/home/guest/.eel': { type:'dir', hidden:true },
+  '/home/guest/.eel/note.txt': { type:'file', kind:'text', content:EEL_NOTE, hidden:true },
+};
+
+function defaultState() {
+  return {
+    meta: { firstLogin:Date.now(), lastLogin:null, sessions:0, bootDone:false, loggedIn:false, sessionStart:null },
+    flags: {
+      forYouSpawned:false, hasOpenedTerminal:false, hasOpenedGarden:false,
+      hasHarvested:false, harvestEmailSent:false, day2EmailSent:false, day3EmailSent:false,
+      hasRunTree:false, hasFoundEel:false, petSpawned:false, hasRanGift:false,
+      adminAttempts:0, ateBerry:false, hasBoughtPick:false,
+    },
+    achievements: {},
+    fs: structuredClone(FS_INITIAL),
+    recycleBin: [
+      { id:'mn', name:'meeting_notes_old.txt', kind:'text', content:MEETING_NOTES },
+      { id:'cat', name:'cat.gif', kind:'cat' },
+      { id:'unk', name:'?', kind:'locked' },
+    ],
+    desktopFiles: [],
+    mail: [{ id:'mara_day1', from:'M.', subject:'hi. you got it.', body:MARA_DAY1, date:'today', read:false }],
+    garden: {
+      plots: Array.from({length:6}, (_,i)=>({ id:i, seed:null, plantedAt:null })),
+      ownedSeeds: { basic:3 },
+      unlocked: ['basic'],
+    },
+    market: { prices: { packet:10, berry:25, crystal_shard:80, ore:15, fish_token:8 }, lastFluctAt:Date.now() },
+    mining: { pickLevel:1, totalMined:0 },
+    aquarium: { fishCount:0, lastFedAt:null, lastTickAt:null },
+    daemons: {
+      harvest: { active:false, unlocked:false, lastTickAt:null },
+      mine:    { active:false, unlocked:false, lastTickAt:null },
+      sell:    { active:false, unlocked:false, target:'packet', threshold:5, lastTickAt:null },
+      fish:    { active:false, unlocked:false, lastTickAt:null },
+      water:   { active:false, unlocked:false, lastTickAt:null },
+    },
+    terminal: { cwd:'/home/guest', historyLines:[] },
+    pet: null,
+    bytes: 0,
+    inventory: {},
+    settings: { wallpaper:'pixelcity', sound:true, crt:true },
+    shopOwned: {},
+    stats: { totalBytesEarned:0, totalSold:0, totalHarvested:0, totalMined:0 },
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STATE_KEY);
+    if (!raw) {
+      // try migrate from earlier proto
+      for (const oldKey of ['fishos_proto_v2','fishos_proto_v1']) {
+        const old = localStorage.getItem(oldKey);
+        if (old) {
+          const oldState = JSON.parse(old);
+          const def = defaultState();
+          return Object.assign({}, def, {
+            meta: Object.assign({}, def.meta, oldState.meta || {}),
+            flags: Object.assign({}, def.flags, oldState.flags || {}),
+            achievements: oldState.achievements || {},
+            bytes: oldState.bytes || 0,
+            inventory: oldState.inventory || {},
+            shopOwned: oldState.shopOwned || {},
+            settings: Object.assign({}, def.settings, oldState.settings || {}),
+            mail: oldState.mail || def.mail,
+            desktopFiles: oldState.desktopFiles || [],
+            recycleBin: oldState.recycleBin || def.recycleBin,
+            fs: Object.assign({}, def.fs, oldState.fs || {}),
+          });
+        }
+      }
+      return defaultState();
+    }
+    const s = JSON.parse(raw);
+    const def = defaultState();
+    return Object.assign({}, def, s, {
+      meta: Object.assign({}, def.meta, s.meta || {}),
+      flags: Object.assign({}, def.flags, s.flags || {}),
+      garden: Object.assign({}, def.garden, s.garden || {}),
+      market: Object.assign({}, def.market, s.market || {}),
+      mining: Object.assign({}, def.mining, s.mining || {}),
+      aquarium: Object.assign({}, def.aquarium, s.aquarium || {}),
+      daemons: Object.assign({}, def.daemons, s.daemons || {}),
+      terminal: Object.assign({}, def.terminal, s.terminal || {}),
+      settings: Object.assign({}, def.settings, s.settings || {}),
+      stats: Object.assign({}, def.stats, s.stats || {}),
+      achievements: s.achievements || {},
+      bytes: s.bytes || 0,
+      inventory: s.inventory || {},
+      shopOwned: s.shopOwned || {},
+    });
+  } catch (e) { return defaultState(); }
+}
+
+let state = loadState();
+function save() { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch {} }
+
+// =========================================================
+// SOUND
+// =========================================================
+let audioCtx = null;
+function ensureAudio() { if (audioCtx) return; try { audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } catch {} }
+function isSoundOn() { return state.settings.sound && audioCtx; }
+function tone(freq, dur, type='square', vol=0.05, when=0) {
+  if (!isSoundOn()) return;
+  const t0 = audioCtx.currentTime + when;
+  const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+  o.type=type; o.frequency.value=freq;
+  g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol,t0+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0+dur+0.05);
+}
+function bootChime() { tone(523,0.18,'square',0.05,0); tone(659,0.18,'square',0.05,0.12); tone(740,0.36,'square',0.05,0.24); }
+function clickSound() { tone(1200,0.025,'square',0.02); }
+function softClick() { tone(2000,0.012,'sine',0.012); }
+function dingSound() { tone(880,0.08,'sine',0.04); tone(1320,0.18,'sine',0.04,0.07); }
+function harvestSound() { tone(523,0.12,'sine',0.04,0); tone(659,0.12,'sine',0.04,0.08); tone(784,0.22,'sine',0.05,0.16); tone(1047,0.32,'sine',0.04,0.24); }
+function coinSound() { tone(880,0.04,'square',0.04); tone(1320,0.08,'square',0.04,0.04); }
+function mineSound() { tone(180+Math.random()*40,0.06,'square',0.04); tone(120,0.05,'square',0.03,0.04); }
+function meowSound() {
+  if (!isSoundOn()) return;
+  const t0=audioCtx.currentTime; const o=audioCtx.createOscillator(); const g=audioCtx.createGain();
+  o.type='sawtooth'; o.frequency.setValueAtTime(700,t0);
+  o.frequency.exponentialRampToValueAtTime(450,t0+0.18);
+  o.frequency.exponentialRampToValueAtTime(380,t0+0.32);
+  g.gain.setValueAtTime(0.04,t0); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.32);
+  o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0+0.35);
+}
+function glitchSound() { for (let i=0;i<6;i++) tone(80+Math.random()*900,0.04,'square',0.025,i*0.03); }
+function errorSound() { tone(220,0.1,'square',0.04); tone(180,0.1,'square',0.04,0.08); }
+function bubbleSound() { tone(900+Math.random()*200,0.04,'sine',0.025); tone(600,0.06,'sine',0.02,0.04); }
+
+document.addEventListener('pointerdown', ensureAudio, { once:true });
+document.addEventListener('keydown', ensureAudio, { once:true });
+
+// =========================================================
+// BOOT + LOGIN
+// =========================================================
+const BOOT_LINES = [
+  ['ROMBIOS v2.13 — (c) 19XX',200],['',80],
+  ['Memory check ............ 640K OK',280],['',80],
+  ['Detecting devices:',200],
+  ['  > KEYBOARD ............ OK',220],
+  ['  > DISPLAY ............. OK',220],
+  ['  > NETWORK ............. ???',320],
+  ['  > STORAGE ............. 1 of ? volumes mounted',320],['',100],
+  ['Loading kernel ...',600],['[ ok ]',200],['',100],['welcome.',600],
+];
+
+function bootSequence(fast) {
+  const log = document.getElementById('bootlog');
+  log.textContent = '';
+  let i = 0;
+  setTimeout(bootChime, fast?100:400);
+  function next() {
+    if (i >= BOOT_LINES.length) { setTimeout(()=>{ state.meta.bootDone=true; showScreen('login'); }, fast?150:600); return; }
+    const [line, delay] = BOOT_LINES[i++];
+    if (line.includes('1 of ?')) {
+      const before = log.textContent;
+      log.innerHTML = before + line.replace('?', '<span class="glitch">?</span>') + '\n';
+    } else log.textContent += line + '\n';
+    log.scrollTop = log.scrollHeight;
+    setTimeout(next, fast ? Math.min(60, delay/3) : delay);
+  }
+  next();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function setupLogin() {
+  document.getElementById('lastLoginText').textContent = state.meta.lastLogin ? formatRelative(state.meta.lastLogin) : 'never';
+  document.getElementById('loginGuest').onclick = () => {
+    clickSound();
+    document.getElementById('loginStatus').textContent = 'verifying credentials...';
+    setTimeout(() => {
+      state.meta.lastLogin = Date.now();
+      state.meta.sessionStart = Date.now();
+      state.meta.sessions = (state.meta.sessions||0)+1;
+      state.meta.loggedIn = true;
+      grantAchievement('hello_world');
+      save(); enterDesktop();
+    }, 700);
+  };
+  document.getElementById('loginAdmin').onclick = () => {
+    errorSound();
+    state.flags.adminAttempts = (state.flags.adminAttempts||0)+1;
+    if (state.flags.adminAttempts >= 3) grantAchievement('persistent');
+    save();
+    const s = document.getElementById('loginStatus');
+    s.textContent = 'access denied. account locked.'; s.style.color = '#a00';
+    setTimeout(() => { s.textContent = 'click a user to log in.'; s.style.color = '#000080'; }, 2200);
+  };
+}
+
+function formatRelative(ts) {
+  const d = (Date.now()-ts)/1000;
+  if (d<60) return 'just now';
+  if (d<3600) return Math.floor(d/60)+' min ago';
+  if (d<86400) return Math.floor(d/3600)+' hr ago';
+  return Math.floor(d/86400)+' day(s) ago';
+}
+
+// =========================================================
+// WALLPAPER (detailed pixel city)
+// =========================================================
+function renderWallpaper() {
+  const root = document.getElementById('wallpaper');
+  const w = state.settings.wallpaper;
+  if (w === 'teal') { root.innerHTML = ''; root.style.background = '#008080'; return; }
+  if (w === 'midnight') { root.innerHTML = ''; root.style.background = '#0a0512'; return; }
+  root.style.background = 'transparent';
+
+  // time-of-day: shift sky color slightly based on hour
+  const hour = new Date().getHours();
+  const isNight = hour >= 19 || hour < 6;
+  const skyTop = isNight ? '#0a0518' : '#1a2a4a';
+  const skyMid = isNight ? '#181230' : '#3a3a60';
+  const skyBot = isNight ? '#3a1f50' : '#7a4060';
+
+  // stars
+  const stars = [];
+  const starCount = isNight ? 50 : 8;
+  for (let i = 0; i < starCount; i++) {
+    const x = Math.floor(Math.random()*640);
+    const y = Math.floor(Math.random()*100);
+    const sz = Math.random()<0.7 ? 1 : 2;
+    const dly = (Math.random()*3).toFixed(2);
+    stars.push(`<rect class="twinkle" x="${x}" y="${y}" width="${sz}" height="${sz}" fill="#fff" style="animation-delay:${dly}s"/>`);
+  }
+  // shooting star (occasional)
+  const shoot = isNight && Math.random()<0.5
+    ? `<g class="shooting-star" style="transform-origin: ${100+Math.random()*300}px ${20+Math.random()*30}px;"><rect x="${100+Math.random()*300}" y="${20+Math.random()*30}" width="2" height="1" fill="#fff"/><rect x="${98+Math.random()*300}" y="${20+Math.random()*30}" width="6" height="0.5" fill="#fff" opacity="0.5"/></g>`
+    : '';
+
+  // mountains in background
+  const mountains = `
+    <polygon points="0,140 80,90 140,130 220,80 290,120 360,90 440,130 520,100 600,140 640,130 640,200 0,200" fill="#0a0a18" opacity="0.7"/>
+    <polygon points="0,160 60,130 120,150 180,120 260,150 340,125 420,150 500,130 580,155 640,140 640,200 0,200" fill="#150818" opacity="0.6"/>
+  `;
+
+  // buildings — much more detailed
+  const buildings = [
+    {x:0,   y:140, w:34, h:60,  c:'#160820', tt:'flat',  sign:false},
+    {x:34,  y:115, w:28, h:85,  c:'#1a0a26', tt:'flat'},
+    {x:62,  y:130, w:36, h:70,  c:'#120618', tt:'pyramid'},
+    {x:98,  y:100, w:42, h:100, c:'#1c0d28', tt:'tower', sign:true},
+    {x:140, y:148, w:24, h:52,  c:'#160820', tt:'flat'},
+    {x:164, y:115, w:34, h:85,  c:'#190a24', tt:'pyramid'},
+    {x:198, y:130, w:30, h:70,  c:'#140820', tt:'flat'},
+    {x:228, y:90,  w:46, h:110, c:'#1e0e2a', tt:'tower'},
+    {x:274, y:128, w:32, h:72,  c:'#170920', tt:'flat'},
+    {x:306, y:108, w:40, h:92,  c:'#1b0c26', tt:'pyramid'},
+    {x:346, y:140, w:24, h:60,  c:'#150820', tt:'flat'},
+    {x:370, y:118, w:32, h:82,  c:'#170a24', tt:'flat'},
+    {x:402, y:95,  w:38, h:105, c:'#1c0e2a', tt:'tower', sign:true},
+    {x:440, y:135, w:30, h:65,  c:'#140820', tt:'pyramid'},
+    {x:470, y:120, w:36, h:80,  c:'#190b26', tt:'flat'},
+    {x:506, y:130, w:28, h:70,  c:'#150920', tt:'flat'},
+    {x:534, y:105, w:42, h:95,  c:'#1d0d28', tt:'tower'},
+    {x:576, y:135, w:28, h:65,  c:'#170a22', tt:'flat'},
+    {x:604, y:118, w:36, h:82,  c:'#1a0c26', tt:'pyramid'},
+  ];
+  let bldg = '';
+  for (const b of buildings) {
+    bldg += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="${b.c}"/>`;
+    // top decoration
+    if (b.tt === 'pyramid') {
+      bldg += `<polygon points="${b.x},${b.y} ${b.x+b.w},${b.y} ${b.x+b.w/2},${b.y-6}" fill="${b.c}"/>`;
+    } else if (b.tt === 'tower') {
+      bldg += `<rect x="${b.x+b.w/2-1.5}" y="${b.y-10}" width="3" height="10" fill="${b.c}"/>`;
+      bldg += `<rect class="blink-tower" x="${b.x+b.w/2-1}" y="${b.y-12}" width="2" height="2" fill="#ff4040"/>`;
+    }
+    // chimney + smoke for some
+    if (Math.random() < 0.4) {
+      const cx = b.x + 4 + Math.random()*(b.w-8);
+      bldg += `<rect x="${cx}" y="${b.y-3}" width="3" height="4" fill="#0a0510"/>`;
+      bldg += `<circle class="smoke" cx="${cx+1.5}" cy="${b.y-4}" r="2" fill="#888" style="animation-delay:${(Math.random()*3).toFixed(2)}s"/>`;
+      bldg += `<circle class="smoke" cx="${cx+1.5}" cy="${b.y-4}" r="2" fill="#888" style="animation-delay:${(Math.random()*3+1.5).toFixed(2)}s"/>`;
+    }
+    // signs on tagged buildings
+    if (b.sign) {
+      const sy = b.y + 20;
+      bldg += `<rect x="${b.x+2}" y="${sy}" width="${b.w-4}" height="6" fill="#400020"/>`;
+      bldg += `<rect class="lit-window" x="${b.x+3}" y="${sy+1}" width="${b.w-6}" height="4" fill="#ff4488" style="animation-delay:0s"/>`;
+    }
+    // windows
+    for (let yy = b.y + 8; yy < b.y + b.h - 6; yy += 5) {
+      for (let xx = b.x + 2; xx < b.x + b.w - 2; xx += 5) {
+        if (Math.random() < (isNight ? 0.5 : 0.15)) {
+          const lit = Math.random()<0.3 ? '#ffd870' : (Math.random()<0.5 ? '#ffe890' : '#ffb060');
+          const cls = Math.random()<0.15 ? 'lit-window' : '';
+          const dly = (Math.random()*5).toFixed(2);
+          bldg += `<rect class="${cls}" x="${xx}" y="${yy}" width="2" height="3" fill="${lit}" style="animation-delay:${dly}s"/>`;
+        }
+      }
+    }
+  }
+  // a tiny silhouette in one window
+  bldg += `<rect x="416" y="130" width="3" height="5" fill="#e0a050" class="lit-window" style="animation-delay:2s"/>`;
+
+  // moon with craters
+  const moon = isNight ? `
+    <circle cx="540" cy="38" r="14" fill="#fff8d0" opacity="0.16"/>
+    <circle cx="540" cy="38" r="11" fill="#fff8d0" opacity="0.3"/>
+    <circle cx="540" cy="38" r="9" fill="#fff8d0"/>
+    <circle cx="544" cy="35" r="2" fill="#e8d8b0"/>
+    <circle cx="537" cy="40" r="1.5" fill="#e8d8b0"/>
+    <circle cx="542" cy="42" r="1" fill="#d8c8a0"/>
+  ` : `
+    <circle cx="540" cy="32" r="12" fill="#ffe080" opacity="0.4"/>
+    <circle cx="540" cy="32" r="10" fill="#ffd060"/>
+  `;
+
+  // street level + cars
+  const street = `
+    <rect x="0" y="200" width="640" height="22" fill="#0a0510"/>
+    <rect x="0" y="201" width="640" height="1" fill="#ffd060" opacity="0.4"/>
+    <rect x="0" y="220" width="640" height="20" fill="#080308"/>
+  `;
+
+  // cars (animated by CSS translateX)
+  const carOne = `
+    <g class="car-anim">
+      <rect x="0" y="206" width="14" height="6" fill="#cc4040"/>
+      <rect x="2" y="204" width="10" height="3" fill="#aa3030"/>
+      <rect x="0" y="208" width="2" height="2" fill="#ffd060"/>
+      <rect x="12" y="208" width="2" height="2" fill="#ffd060" opacity="0.8"/>
+      <rect x="-4" y="209" width="4" height="1" fill="#ffd060" opacity="0.6"/>
+    </g>
+  `;
+  const carTwo = `
+    <g class="car-anim2">
+      <rect x="0" y="214" width="16" height="6" fill="#4080cc"/>
+      <rect x="3" y="212" width="10" height="3" fill="#3060a0"/>
+      <rect x="14" y="216" width="2" height="2" fill="#ffe080"/>
+      <rect x="0" y="216" width="2" height="2" fill="#cc4040"/>
+    </g>
+  `;
+  const carThree = `
+    <g class="car-anim" style="animation-duration:42s; animation-delay:-12s;">
+      <rect x="0" y="206" width="12" height="5" fill="#40aa70"/>
+      <rect x="2" y="204" width="8" height="3" fill="#308050"/>
+      <rect x="10" y="208" width="2" height="2" fill="#ffd060"/>
+    </g>
+  `;
+
+  // river / canal in foreground
+  const river = `
+    <rect x="0" y="240" width="640" height="40" fill="#0a1830"/>
+    <rect class="water-ripple" x="0" y="244" width="640" height="1" fill="#3060a0" opacity="0.5"/>
+    <rect class="water-ripple" x="0" y="252" width="640" height="1" fill="#3060a0" opacity="0.4" style="animation-delay:1s"/>
+    <rect class="water-ripple" x="0" y="262" width="640" height="1" fill="#3060a0" opacity="0.5" style="animation-delay:2s"/>
+    <rect class="water-ripple" x="0" y="270" width="640" height="1" fill="#3060a0" opacity="0.3" style="animation-delay:1.5s"/>
+  `;
+
+  root.innerHTML = `<svg viewBox="0 0 640 280" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${skyTop}"/>
+        <stop offset="0.6" stop-color="${skyMid}"/>
+        <stop offset="1" stop-color="${skyBot}"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="0" width="640" height="200" fill="url(#sky)"/>
+    ${stars.join('')}
+    ${shoot}
+    ${moon}
+    ${mountains}
+    ${bldg}
+    ${street}
+    ${carOne}
+    ${carTwo}
+    ${carThree}
+    ${river}
+  </svg>`;
+}
+
+// =========================================================
+// ICONS
+// =========================================================
+function iconSVG(kind) {
+  const w = (inner) => `<svg viewBox="0 0 16 16" style="image-rendering:pixelated;">${inner}</svg>`;
+  switch (kind) {
+    case 'mail': return w(`<rect x="1" y="3" width="14" height="10" fill="#fff" stroke="#000"/><polyline points="1.5,3.5 8,9 14.5,3.5" fill="none" stroke="#000"/><line x1="1" y1="13" x2="6" y2="9" stroke="#888"/><line x1="15" y1="13" x2="10" y2="9" stroke="#888"/>`);
+    case 'terminal': return w(`<rect x="0" y="2" width="16" height="11" fill="#000"/><rect x="0" y="2" width="16" height="2" fill="#404040"/><circle cx="2" cy="3" r="0.5" fill="#f55"/><circle cx="4" cy="3" r="0.5" fill="#fd5"/><text x="2" y="11" font-family="monospace" font-size="6" fill="#0f0">&gt;_</text><rect x="0" y="13" width="16" height="2" fill="#888"/><rect x="6" y="14" width="4" height="2" fill="#404040"/>`);
+    case 'files': return w(`<path d="M1,5 L6,5 L7,3 L15,3 L15,14 L1,14 Z" fill="#e0c060" stroke="#604000"/><line x1="1" y1="6" x2="15" y2="6" stroke="#604000" opacity="0.4"/>`);
+    case 'notepad': return w(`<rect x="2" y="1" width="11" height="14" fill="#fff" stroke="#000"/><rect x="2" y="1" width="11" height="2" fill="#f88"/><line x1="4" y1="5" x2="11" y2="5" stroke="#888"/><line x1="4" y1="7" x2="11" y2="7" stroke="#888"/><line x1="4" y1="9" x2="11" y2="9" stroke="#888"/><line x1="4" y1="11" x2="9" y2="11" stroke="#888"/><circle cx="13" cy="2" r="0.7" fill="#404040"/><circle cx="13" cy="6" r="0.7" fill="#404040"/><circle cx="13" cy="10" r="0.7" fill="#404040"/>`);
+    case 'recycle': return w(`<rect x="3" y="5" width="10" height="10" fill="#a0a0a0" stroke="#000"/><rect x="2" y="3" width="12" height="2" fill="#c0c0c0" stroke="#000"/><rect x="6" y="2" width="4" height="1" fill="#888" stroke="#000"/><line x1="6" y1="7" x2="6" y2="13" stroke="#404040"/><line x1="8" y1="7" x2="8" y2="13" stroke="#404040"/><line x1="10" y1="7" x2="10" y2="13" stroke="#404040"/>`);
+    case 'taskmgr': return w(`<rect x="1" y="1" width="14" height="14" fill="#fff" stroke="#000"/><rect x="1" y="1" width="14" height="2" fill="#000080"/><rect x="3" y="5" width="2" height="6" fill="#0a0"/><rect x="6" y="7" width="2" height="4" fill="#08f"/><rect x="9" y="4" width="2" height="7" fill="#a00"/><rect x="12" y="6" width="2" height="5" fill="#fa0"/><line x1="1" y1="13" x2="15" y2="13" stroke="#000"/>`);
+    case 'settings': return w(`<circle cx="8" cy="8" r="3" fill="none" stroke="#404040" stroke-width="1.2"/><circle cx="8" cy="8" r="1" fill="#404040"/><rect x="7" y="1" width="2" height="3" fill="#404040"/><rect x="7" y="12" width="2" height="3" fill="#404040"/><rect x="1" y="7" width="3" height="2" fill="#404040"/><rect x="12" y="7" width="3" height="2" fill="#404040"/><rect x="2.5" y="2.5" width="2" height="2" fill="#404040"/><rect x="11.5" y="2.5" width="2" height="2" fill="#404040"/><rect x="2.5" y="11.5" width="2" height="2" fill="#404040"/><rect x="11.5" y="11.5" width="2" height="2" fill="#404040"/>`);
+    case 'shop': return w(`<rect x="1" y="6" width="14" height="9" fill="#a04040" stroke="#000"/><rect x="1" y="3" width="14" height="3" fill="#f88" stroke="#000"/><rect x="2" y="7" width="3" height="3" fill="#fff"/><rect x="6" y="7" width="3" height="3" fill="#fff"/><rect x="10" y="7" width="3" height="3" fill="#fff"/><text x="3" y="5.5" font-size="3" fill="#000">SHOP</text>`);
+    case 'inv': return w(`<rect x="1" y="3" width="14" height="12" fill="#a07040" stroke="#000"/><rect x="1" y="3" width="14" height="3" fill="#604020" stroke="#000"/><rect x="6" y="2" width="4" height="2" fill="#604020" stroke="#000"/><line x1="1" y1="9" x2="15" y2="9" stroke="#604020"/><line x1="8" y1="3" x2="8" y2="15" stroke="#604020"/><rect x="7" y="8" width="2" height="2" fill="#fd4"/>`);
+    case 'about': return w(`<circle cx="8" cy="8" r="6" fill="#48f" stroke="#000"/><text x="6.5" y="11" font-size="8" font-weight="bold" fill="#fff">i</text>`);
+    case 'achievements': return w(`<path d="M4,2 L12,2 L12,7 Q12,11 8,12 Q4,11 4,7 Z" fill="#fd0" stroke="#000"/><rect x="6" y="12" width="4" height="2" fill="#fd0" stroke="#000"/><rect x="4" y="14" width="8" height="1" fill="#a82" stroke="#000"/><text x="6.5" y="8" font-size="5" fill="#640">★</text>`);
+    case 'foryou': return w(`<rect x="2" y="1" width="12" height="14" fill="#fff" stroke="#000"/><rect x="2" y="1" width="12" height="3" fill="#a8f"/><text x="3.5" y="9" font-family="monospace" font-size="5" fill="#000">for_</text><text x="3.5" y="13" font-family="monospace" font-size="5" fill="#000">you</text>`);
+    case 'sprout': return w(`<rect x="5" y="13" width="6" height="2" fill="#604020"/><rect x="6" y="14" width="4" height="1" fill="#3d2810"/><rect x="7" y="6" width="2" height="8" fill="#3a8a3a"/><path d="M7,6 Q4,4 3,6 Q4,7 7,7 Z" fill="#5fbf5f"/><path d="M9,6 Q12,4 13,6 Q12,7 9,7 Z" fill="#5fbf5f"/><circle cx="8" cy="4" r="1.2" fill="#88dd88"/>`);
+    case 'berry': return w(`<rect x="4" y="13" width="8" height="2" fill="#604020"/><rect x="6" y="3" width="4" height="10" fill="#3a8a3a"/><circle cx="5" cy="7" r="2" fill="#cc4488"/><circle cx="11" cy="7" r="2" fill="#cc4488"/><circle cx="8" cy="10" r="2" fill="#cc4488"/><circle cx="5" cy="6.5" r="0.5" fill="#fff" opacity="0.6"/><circle cx="11" cy="6.5" r="0.5" fill="#fff" opacity="0.6"/>`);
+    case 'crystal': return w(`<polygon points="8,2 12,7 10,14 6,14 4,7" fill="#88aaff" stroke="#446699" stroke-width="0.5"/><polygon points="8,2 6,7 10,7" fill="#bbccff"/><polygon points="6,7 4,7 6,14" fill="#6688cc"/><polygon points="10,7 12,7 10,14" fill="#aaccff"/>`);
+    case 'ore': return w(`<polygon points="2,8 4,4 8,3 12,4 14,8 12,13 5,13" fill="#605040"/><polygon points="2,8 4,4 6,7 4,11" fill="#705848"/><circle cx="7" cy="7" r="1" fill="#ffe080"/><circle cx="10" cy="9" r="0.8" fill="#ffd060"/><circle cx="6" cy="10" r="0.6" fill="#ffe080"/>`);
+    case 'fishtok': return w(`<circle cx="8" cy="8" r="6" fill="#fd0" stroke="#a80"/><polygon points="2,8 6,5 6,11" fill="#fd0" stroke="#a80"/><text x="6.5" y="10.5" font-size="5" fill="#640">$</text>`);
+    case 'pickaxe': return w(`<rect x="6" y="9" width="2" height="6" fill="#604020" stroke="#000"/><polygon points="2,4 14,4 13,7 3,7" fill="#888" stroke="#000"/><polygon points="2,4 4,2 5,4" fill="#aaa" stroke="#000"/><polygon points="14,4 12,2 11,4" fill="#aaa" stroke="#000"/>`);
+    case 'cat': return w(`<rect x="3" y="6" width="10" height="7" fill="#a0a0a0"/><path d="M3,6 L2,3 L4,5 Z" fill="#a0a0a0"/><path d="M13,6 L14,3 L12,5 Z" fill="#a0a0a0"/><rect x="3" y="6" width="2" height="1" fill="#888"/><rect x="11" y="6" width="2" height="1" fill="#888"/><rect x="5" y="9" width="1" height="1" fill="#000"/><rect x="10" y="9" width="1" height="1" fill="#000"/><rect x="7" y="11" width="2" height="1" fill="#f8a"/><rect x="3" y="13" width="2" height="2" fill="#a0a0a0"/><rect x="11" y="13" width="2" height="2" fill="#a0a0a0"/><rect x="13" y="9" width="2" height="3" fill="#a0a0a0"/>`);
+    case 'shutdown': return w(`<circle cx="8" cy="8" r="6" fill="none" stroke="#000" stroke-width="1.2"/><rect x="7" y="2" width="2" height="6" fill="#000"/><rect x="7.5" y="3" width="1" height="4" fill="#fff"/>`);
+    case 'run': return w(`<rect x="1" y="3" width="14" height="10" fill="#fff" stroke="#000"/><rect x="1" y="3" width="14" height="2" fill="#000080"/><text x="3" y="11" font-family="monospace" font-size="6" fill="#000">&gt;_</text>`);
+    case 'gift': return w(`<rect x="2" y="6" width="12" height="9" fill="#e46" stroke="#000"/><rect x="2" y="6" width="12" height="2" fill="#a24" stroke="#000"/><rect x="7" y="6" width="2" height="9" fill="#fd0"/><rect x="2" y="8" width="12" height="1" fill="#fd0"/><path d="M5,5 Q6,2 8,5 Q10,2 11,5" fill="#fd0" stroke="#000"/>`);
+    case 'garden': return w(`<rect x="0" y="11" width="16" height="5" fill="#5a3a1c"/><rect x="1" y="11" width="14" height="2" fill="#88aa55"/><rect x="2" y="6" width="2" height="6" fill="#3a8a3a"/><rect x="7" y="4" width="2" height="8" fill="#3a8a3a"/><rect x="12" y="7" width="2" height="5" fill="#3a8a3a"/><circle cx="3" cy="5" r="1.5" fill="#cc4488"/><circle cx="8" cy="3" r="1.5" fill="#5fbf5f"/><circle cx="13" cy="6" r="1.5" fill="#88aaff"/>`);
+    case 'market': return w(`<rect x="1" y="11" width="14" height="4" fill="#604020"/><rect x="2" y="6" width="12" height="6" fill="#a06040"/><polygon points="0,6 16,6 14,3 2,3" fill="#cc6644"/><rect x="3" y="8" width="2" height="3" fill="#fd0"/><rect x="6" y="8" width="2" height="3" fill="#fd0"/><rect x="9" y="8" width="2" height="3" fill="#fd0"/><rect x="12" y="8" width="2" height="3" fill="#fd0"/>`);
+    case 'mining': return w(`<rect x="0" y="0" width="16" height="16" fill="#1a1018"/><polygon points="2,16 4,8 8,12 12,6 14,16" fill="#3a2840"/><circle cx="6" cy="11" r="1.5" fill="#fd0"/><circle cx="11" cy="9" r="1.2" fill="#88aaff"/><rect x="9" y="13" width="2" height="3" fill="#604020"/><polygon points="6,13 14,13 13,14 7,14" fill="#888"/>`);
+    case 'auto': return w(`<circle cx="8" cy="8" r="5" fill="none" stroke="#404040" stroke-width="1.2"/><circle cx="8" cy="8" r="1.5" fill="#404040"/><path d="M8,3 L8,5 M11.5,4.5 L10.5,6 M13,8 L11,8 M11.5,11.5 L10.5,10 M8,13 L8,11 M4.5,11.5 L5.5,10 M3,8 L5,8 M4.5,4.5 L5.5,6" stroke="#404040" stroke-width="1.4"/><polygon points="6,5 8,8 6,11" fill="#080"/>`);
+    case 'aquarium': return w(`<rect x="1" y="3" width="14" height="11" fill="#88ccff"/><rect x="1" y="3" width="14" height="11" fill="none" stroke="#000"/><rect x="1" y="13" width="14" height="1" fill="#604020"/><ellipse cx="6" cy="8" rx="2" ry="1" fill="#f84"/><polygon points="4,8 2,7 2,9" fill="#f84"/><circle cx="7" cy="7.5" r="0.3" fill="#000"/><ellipse cx="11" cy="11" rx="1.5" ry="0.8" fill="#8f8"/><rect x="3" y="11" width="1" height="2" fill="#3a8a3a"/><rect x="13" y="10" width="1" height="3" fill="#3a8a3a"/>`);
+    default: return w(`<rect x="2" y="2" width="12" height="12" fill="#fff" stroke="#000"/>`);
+  }
+}
+
+// =========================================================
+// DESKTOP
+// =========================================================
+const DESKTOP_ICONS = [
+  { id:'mail',     label:'Mail',      open:openMail,     blink:()=>state.mail.some(m=>!m.read), svg:'mail' },
+  { id:'garden',   label:'Garden',    open:openGarden,   svg:'garden' },
+  { id:'market',   label:'Market',    open:openMarket,   svg:'market' },
+  { id:'mining',   label:'Mine',      open:openMining,   svg:'mining' },
+  { id:'aquarium', label:'Aquarium',  open:openAquarium, svg:'aquarium' },
+  { id:'auto',     label:'Automation',open:openAutomation,svg:'auto' },
+  { id:'shop',     label:'Shop',      open:openShop,     svg:'shop' },
+  { id:'inv',      label:'Pocket',    open:openInventory,svg:'inv' },
+  { id:'terminal', label:'Terminal',  open:openTerminal, svg:'terminal' },
+  { id:'files',    label:'Files',     open:()=>openFiles('/home/guest'), svg:'files' },
+  { id:'notepad',  label:'Notepad',   open:openNotepad,  svg:'notepad' },
+  { id:'recycle',  label:'Recycle Bin', open:openRecycle,svg:'recycle' },
+  { id:'taskmgr',  label:'Tasks',     open:openTaskMgr,  svg:'taskmgr' },
+];
+
+function renderDesktopIcons() {
+  const root = document.getElementById('desktopIcons');
+  root.innerHTML = '';
+  for (const i of DESKTOP_ICONS) {
+    const el = document.createElement('div');
+    el.className = 'icon';
+    if (i.blink && i.blink()) el.classList.add('blink');
+    el.innerHTML = `${iconSVG(i.svg)}<div class="lbl">${i.label}</div>`;
+    el.ondblclick = () => { clickSound(); i.open(); };
+    el.onclick = () => { softClick(); i.open(); };
+    root.appendChild(el);
+  }
+  for (const f of state.desktopFiles) {
+    const el = document.createElement('div');
+    el.className = 'icon spawned';
+    if (f.unread) el.classList.add('blink');
+    el.innerHTML = `${iconSVG(f.svg||'foryou')}<div class="lbl">${f.label}</div>`;
+    el.onclick = () => { clickSound(); f.unread=false; save(); renderDesktopIcons(); openTextViewer(f.label, f.body); };
+    root.appendChild(el);
+  }
+  // gift.dat after harvest email
+  if (state.flags.harvestEmailSent && !state.flags.hasRanGift && !state.flags.petSpawned) {
+    if (!state.fs['/home/guest/gift.dat']) state.fs['/home/guest/gift.dat'] = { type:'file', kind:'gift' };
+    const el = document.createElement('div');
+    el.className = 'icon spawned';
+    el.innerHTML = `${iconSVG('gift')}<div class="lbl">gift.dat</div>`;
+    el.onclick = () => { clickSound(); openTextViewer('gift.dat', 'a tiny program eel left behind. open the terminal and type:\n\n  run gift.dat'); };
+    root.appendChild(el);
+  }
+}
+
+function renderPet() {
+  document.querySelectorAll('.pet').forEach(p=>p.remove());
+  if (!state.pet) return;
+  const el = document.createElement('div');
+  el.className = 'pet';
+  el.innerHTML = iconSVG('cat');
+  el.style.left = state.pet.x + 'px';
+  el.style.top = state.pet.y + 'px';
+  el.title = 'cat — click for meow';
+  el.onclick = () => { meowSound(); makeToast(iconSVG('cat'), 'meow.'); };
+  document.getElementById('desktop').appendChild(el);
+}
+
+function startPetWander() {
+  if (!state.pet) return;
+  setInterval(() => {
+    if (!state.pet) return;
+    const w = window.innerWidth - 60, h = window.innerHeight - 80;
+    state.pet.x = Math.max(280, Math.floor(Math.random()*w));
+    state.pet.y = Math.max(40, Math.floor(Math.random()*h));
+    save();
+    const el = document.querySelector('.pet');
+    if (el) { el.style.left = state.pet.x+'px'; el.style.top = state.pet.y+'px'; }
+  }, 6000);
+}
+
+// =========================================================
+// WINDOW MANAGER
+// =========================================================
+let zCounter = 100;
+const openWindows = new Map();
+
+function openWindow(id, title, contentEl, opts={}) {
+  if (openWindows.has(id)) { focusWindow(id); return openWindows.get(id); }
+  const win = document.createElement('div');
+  win.className = 'win';
+  win.style.zIndex = ++zCounter;
+  const offset = openWindows.size * 24;
+  const cx = Math.max(20, (window.innerWidth-600)/2 + offset);
+  const cy = Math.max(20, (window.innerHeight-460)/2 + offset);
+  win.style.left = (opts.x ?? cx) + 'px';
+  win.style.top = (opts.y ?? cy) + 'px';
+
+  const tb = document.createElement('div'); tb.className = 'titlebar';
+  tb.innerHTML = `<span class="ttl">${title}</span><button class="x-btn" type="button">×</button>`;
+  const inner = document.createElement('div'); inner.className = 'win-inner';
+  inner.appendChild(contentEl);
+  win.appendChild(tb); win.appendChild(inner);
+  document.getElementById('windows').appendChild(win);
+
+  let dragging = null;
+  tb.addEventListener('pointerdown', e => {
+    if (e.target.classList.contains('x-btn')) return;
+    focusWindow(id);
+    const r = win.getBoundingClientRect();
+    dragging = { dx:e.clientX-r.left, dy:e.clientY-r.top };
+    tb.setPointerCapture(e.pointerId);
+  });
+  tb.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    win.style.left = Math.max(0, Math.min(window.innerWidth-80, e.clientX-dragging.dx)) + 'px';
+    win.style.top = Math.max(0, Math.min(window.innerHeight-60, e.clientY-dragging.dy)) + 'px';
+  });
+  tb.addEventListener('pointerup', () => { dragging = null; });
+  tb.querySelector('.x-btn').onclick = () => { clickSound(); closeWindow(id); };
+  win.onpointerdown = () => focusWindow(id);
+  openWindows.set(id, { el:win, title });
+  renderTaskbar();
+  focusWindow(id);
+  return { el:win };
+}
+function closeWindow(id) { const w = openWindows.get(id); if (!w) return; w.el.remove(); openWindows.delete(id); renderTaskbar(); }
+function focusWindow(id) {
+  for (const [wid, w] of openWindows) {
+    const tb = w.el.querySelector('.titlebar');
+    if (wid === id) { w.el.style.zIndex = ++zCounter; tb.classList.remove('inactive'); }
+    else tb.classList.add('inactive');
+  }
+  renderTaskbar();
+}
+function renderTaskbar() {
+  const root = document.getElementById('taskbarWindows');
+  root.innerHTML = '';
+  for (const [id, w] of openWindows) {
+    const tb = document.createElement('div'); tb.className = 'tb-win';
+    if (parseInt(w.el.style.zIndex) === zCounter) tb.classList.add('active');
+    tb.textContent = w.title;
+    tb.onclick = () => { focusWindow(id); softClick(); };
+    root.appendChild(tb);
+  }
+  document.getElementById('tbBytes').textContent = formatBytes(state.bytes||0);
+  const si = document.getElementById('tbSoundIcon');
+  si.innerHTML = state.settings.sound ?
+    `<rect x="2" y="6" width="3" height="4" fill="#000"/><polygon points="5,6 9,3 9,13 5,10" fill="#000"/><path d="M11,5 Q13,8 11,11" stroke="#000" fill="none"/>` :
+    `<rect x="2" y="6" width="3" height="4" fill="#000"/><polygon points="5,6 9,3 9,13 5,10" fill="#000"/><line x1="11" y1="5" x2="14" y2="11" stroke="#a00"/><line x1="11" y1="11" x2="14" y2="5" stroke="#a00"/>`;
+}
+function formatBytes(n) { if (n<1024) return n+' B'; if (n<1048576) return (n/1024).toFixed(1)+' KB'; return (n/1048576).toFixed(2)+' MB'; }
+function escapeHtml(s) { return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+// =========================================================
+// START MENU
+// =========================================================
+function renderStartMenu() {
+  const root = document.getElementById('startMenuList');
+  const items = [
+    { label:'About...',     svg:'about',         action:openAbout },
+    { label:'Achievements', svg:'achievements',  action:openAchievements },
+    { label:'Settings',     svg:'settings',      action:openSettings },
+    { label:'Shop',         svg:'shop',          action:openShop },
+    { sep:true },
+    { label:'Run...',       svg:'run',           action:()=>openTerminal() },
+    { sep:true },
+    { label:'Shut Down',    svg:'shutdown',      action:shutdown },
+  ];
+  root.innerHTML = '';
+  for (const it of items) {
+    const li = document.createElement('li');
+    if (it.sep) { li.className='sep'; root.appendChild(li); continue; }
+    li.innerHTML = `${iconSVG(it.svg)}${it.label}`;
+    li.onclick = () => { clickSound(); toggleStart(false); it.action(); };
+    root.appendChild(li);
+  }
+}
+function toggleStart(force) {
+  const m = document.getElementById('startMenu'); const b = document.getElementById('startBtn');
+  const open = force !== undefined ? force : !m.classList.contains('open');
+  m.classList.toggle('open', open);
+  b.classList.toggle('active', open);
+}
+function shutdown() {
+  document.body.style.transition = 'opacity 0.5s, filter 0.4s';
+  document.body.style.filter = 'brightness(0.4) blur(2px)';
+  setTimeout(() => {
+    document.body.style.filter = 'brightness(0)';
+    setTimeout(() => {
+      state.meta.loggedIn = false; save();
+      document.body.innerHTML = '<div style="color:#888;font-family:monospace;padding:40px;font-size:14px;">it is now safe to turn off your computer.</div>';
+      document.body.style.background = '#000'; document.body.style.filter = 'none';
+    }, 500);
+  }, 500);
+}
+
+// =========================================================
+// MAIL
+// =========================================================
+function openMail() {
+  let selectedId = state.mail.find(m=>!m.read)?.id || state.mail[0]?.id || null;
+  const el = document.createElement('div'); el.className = 'mail-app';
+  function render() {
+    const sel = state.mail.find(m=>m.id===selectedId);
+    const listHtml = state.mail.map(m => `
+      <div class="mail-item ${m.read?'':'unread'} ${m.id===selectedId?'selected':''}" data-id="${m.id}">
+        <span class="subj">${escapeHtml(m.subject)}</span>
+        <span class="from">— ${escapeHtml(m.from)}</span>
+      </div>`).join('');
+    const bodyHtml = sel
+      ? `<div class="mail-header"><b>From:</b> ${escapeHtml(sel.from)}<br><b>Subject:</b> ${escapeHtml(sel.subject)}<br><b>Date:</b> ${escapeHtml(sel.date)}</div>${escapeHtml(sel.body.replace(/^From:.*$\n/m,'').replace(/^Subject:.*$\n/m,'').trim())}`
+      : `<div class="mail-empty">no message selected.</div>`;
+    el.innerHTML = `<div class="mail-list">${listHtml}</div><div class="mail-body">${bodyHtml}</div>`;
+    el.querySelectorAll('.mail-item').forEach(it => {
+      it.onclick = () => {
+        softClick();
+        selectedId = it.dataset.id;
+        const m = state.mail.find(x=>x.id===selectedId);
+        if (m) m.read = true;
+        save(); render(); renderDesktopIcons();
+      };
+    });
+  }
+  render();
+  const m = state.mail.find(x=>x.id===selectedId);
+  if (m) { m.read = true; save(); renderDesktopIcons(); }
+  openWindow('mail', 'Mail', el);
+}
+
+// =========================================================
+// GARDEN APP
+// =========================================================
+function openGarden() {
+  state.flags.hasOpenedGarden = true; save();
+  const el = document.createElement('div'); el.className = 'garden-app';
+  function render() {
+    const seedCounts = Object.entries(state.garden.ownedSeeds||{}).filter(([,n])=>n>0);
+    let head = `<div class="garden-head">
+      <span><b>Garden</b></span>
+      <span class="pill">seeds: ${seedCounts.map(([k,n])=>`${SEED_TYPES[k]?.name||k} x${n}`).join(', ') || 'none'}</span>
+      ${state.daemons.harvest.active ? '<span class="pill" style="background:#5fbf5f;color:#fff;">auto-harvest ON</span>' : ''}
+    </div>`;
+    let grid = `<div class="garden-grid">`;
+    for (const plot of state.garden.plots) {
+      const seed = plot.seed ? SEED_TYPES[plot.seed] : null;
+      let cls = 'plot ';
+      let inner = '';
+      if (!seed) cls += 'empty';
+      else {
+        const elapsed = Date.now() - plot.plantedAt;
+        const ready = elapsed >= seed.growMs;
+        if (ready) {
+          cls += 'ready';
+          inner = `${iconSVG(seed.icon)}<div class="ready-tag">READY</div>`;
+        } else {
+          const pct = Math.floor(elapsed / seed.growMs * 100);
+          inner = `${iconSVG('sprout')}<div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>`;
+        }
+      }
+      grid += `<div class="${cls}" data-id="${plot.id}">${inner}</div>`;
+    }
+    grid += `</div>`;
+    el.innerHTML = head + grid;
+    el.querySelectorAll('.plot').forEach(p => {
+      p.onclick = () => { clickSound(); plotClick(parseInt(p.dataset.id), render); };
+    });
+  }
+  render();
+  const interval = setInterval(render, 1000);
+  const w = openWindow('garden', 'Garden', el);
+  w.el.querySelector('.x-btn').addEventListener('click', () => clearInterval(interval));
+  return w;
+}
+
+function plotClick(id, refresh) {
+  const plot = state.garden.plots.find(p=>p.id===id);
+  if (!plot) return;
+  if (!plot.seed) {
+    showSeedPicker(id, refresh);
+    return;
+  }
+  const seed = SEED_TYPES[plot.seed];
+  const elapsed = Date.now() - plot.plantedAt;
+  if (elapsed >= seed.growMs) {
+    // harvest
+    plot.seed = null; plot.plantedAt = null;
+    addItem(seed.yields, 1);
+    addBytes(20); // small base reward + sellable item
+    state.stats.totalHarvested++;
+    state.flags.hasHarvested = true;
+    grantAchievement('first_harvest');
+    harvestSound();
+    if (!state.flags.harvestEmailSent) sendHarvestEmail();
+    save(); refresh && refresh(); renderDesktopIcons();
+  }
+}
+
+function showSeedPicker(plotId, refresh) {
+  const el = document.createElement('div'); el.className = 'seed-picker';
+  const seeds = Object.values(SEED_TYPES);
+  let html = '<b>plant which seed?</b><br><br>';
+  for (const s of seeds) {
+    const owned = state.garden.ownedSeeds[s.id] || 0;
+    const unlocked = state.garden.unlocked.includes(s.id);
+    const can = owned > 0 && unlocked;
+    html += `<div class="seed-opt ${can?'':'disabled'}" data-seed="${s.id}">
+      ${iconSVG(s.icon)}
+      <div style="flex:1;"><b>${s.name}</b><br><span style="font-size:10px;color:#606060;">grows in ${Math.round(s.growMs/1000)}s · yields ${s.yields}</span></div>
+      <span style="min-width:60px;text-align:right;">${unlocked ? `x${owned}` : '<span style="color:#a00;">locked</span>'}</span>
+    </div>`;
+  }
+  el.innerHTML = html + `<div style="margin-top:8px;text-align:center;color:#808080;font-size:10px;">no seeds? buy them in the shop.</div>`;
+  const w = openWindow('seedpick-'+plotId, 'plant', el, { x:window.innerWidth/2-130, y:window.innerHeight/2-100 });
+  el.querySelectorAll('.seed-opt:not(.disabled)').forEach(o => {
+    o.onclick = () => {
+      clickSound();
+      const sid = o.dataset.seed;
+      const plot = state.garden.plots.find(p=>p.id===plotId);
+      plot.seed = sid; plot.plantedAt = Date.now();
+      state.garden.ownedSeeds[sid]--;
+      grantAchievement('first_plant');
+      save();
+      // close picker
+      for (const [wid, win] of openWindows) {
+        if (wid.startsWith('seedpick-')) { closeWindow(wid); break; }
+      }
+      refresh && refresh();
+    };
+  });
+}
+
+function sendHarvestEmail() {
+  if (state.flags.harvestEmailSent) return;
+  setTimeout(() => {
+    state.mail.push({ id:'mara_harvest', from:'M.', subject:'you harvested.',
+      body:`From: M.\nSubject: you harvested.\n\nyou harvested. good.\n\nthe market is open. open the market app on the desktop\nand sell what you grew. prices change a little — don't\nstockpile if they're high.\n\ni left berry seeds in the shop. and there's a small\nprogram on your desktop called gift.dat. eel made it.\nrun it from the terminal:\n  run gift.dat\n\n— m`,
+      date:'today', read:false });
+    // unlock berry
+    if (!state.garden.unlocked.includes('berry')) state.garden.unlocked.push('berry');
+    state.flags.harvestEmailSent = true;
+    save(); renderDesktopIcons();
+    makeToast(iconSVG('mail'), 'new mail from m.');
+    dingSound();
+  }, 2500);
+}
+
+// =========================================================
+// MARKET APP
+// =========================================================
+function fluctuatePrices() {
+  if (!state.market.lastFluctAt) state.market.lastFluctAt = Date.now();
+  if (Date.now() - state.market.lastFluctAt < 60000) return; // every 60s
+  for (const k of Object.keys(state.market.prices)) {
+    const base = ITEMS[k]?.basePrice || 10;
+    const drift = (Math.random()-0.5)*0.4; // ±20%
+    const np = Math.max(Math.round(base*0.6), Math.min(Math.round(base*1.4), Math.round(state.market.prices[k]*(1+drift))));
+    state.market.prices[k] = np;
+  }
+  state.market.lastFluctAt = Date.now();
+  save();
+}
+
+function openMarket() {
+  fluctuatePrices();
+  const el = document.createElement('div'); el.className = 'market-app';
+  function render() {
+    let html = `<div class="market-header"><span>MARKET</span><span>${state.bytes||0} B</span></div>`;
+    const items = Object.keys(ITEMS);
+    let any = false;
+    for (const k of items) {
+      const owned = state.inventory[k] || 0;
+      const price = state.market.prices[k] || ITEMS[k].basePrice;
+      const base = ITEMS[k].basePrice;
+      const dir = price > base ? 'up' : (price < base ? 'down' : '');
+      const arrow = dir === 'up' ? '↑' : dir === 'down' ? '↓' : '·';
+      if (owned === 0 && !state.flags.hasHarvested) continue;
+      any = true;
+      html += `<div class="market-row">
+        ${iconSVG(ITEMS[k].icon)}
+        <div class="info"><b>${ITEMS[k].name}</b><div class="desc">market price: ${arrow} (base ${base})</div></div>
+        <span class="qty">x${owned}</span>
+        <span class="price ${dir}">${price} B</span>
+        <button class="btn small" data-act="sell1" data-k="${k}" ${owned>0?'':'disabled'}>Sell 1</button>
+        <button class="btn small" data-act="sellall" data-k="${k}" ${owned>0?'':'disabled'}>All</button>
+      </div>`;
+    }
+    if (!any) html += `<div style="padding:20px;text-align:center;color:#808080;">nothing to sell yet.<br>plant something in the garden.</div>`;
+    el.innerHTML = html;
+    el.querySelectorAll('button[data-act]').forEach(b => {
+      b.onclick = () => {
+        clickSound();
+        const k = b.dataset.k;
+        const owned = state.inventory[k] || 0;
+        if (owned <= 0) return;
+        const n = b.dataset.act === 'sellall' ? owned : 1;
+        const price = state.market.prices[k] || ITEMS[k].basePrice;
+        sellItems(k, n, price);
+        coinSound();
+        render();
+      };
+    });
+  }
+  render();
+  const interval = setInterval(() => { fluctuatePrices(); render(); }, 5000);
+  const w = openWindow('market', 'Market', el);
+  w.el.querySelector('.x-btn').addEventListener('click', () => clearInterval(interval));
+}
+
+function sellItems(key, n, price) {
+  if ((state.inventory[key]||0) < n) return;
+  state.inventory[key] -= n;
+  if (state.inventory[key] <= 0) delete state.inventory[key];
+  addBytes(price * n);
+  state.stats.totalSold += n;
+  if (state.stats.totalSold === 1) grantAchievement('first_sale');
+  if (state.stats.totalSold >= 50) grantAchievement('merchant');
+  save();
+}
+
+// =========================================================
+// MINING APP
+// =========================================================
+function openMining() {
+  const el = document.createElement('div'); el.className = 'mining-app';
+  function render() {
+    const pick = PICK_LEVELS[Math.min(state.mining.pickLevel-1, PICK_LEVELS.length-1)];
+    el.innerHTML = `
+      <div class="mining-head">
+        <span><b>Mine</b></span>
+        <span>pick: ${pick.name} (${pick.min}–${pick.max} B/click)</span>
+        <span>total mined: ${state.mining.totalMined}</span>
+      </div>
+      <div class="mining-cave" id="cave">
+        <svg class="bg" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <pattern id="caveStone" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+              <rect width="20" height="20" fill="#1a1018"/>
+              <circle cx="3" cy="4" r="0.6" fill="#3a2840" opacity="0.6"/>
+              <circle cx="14" cy="9" r="0.5" fill="#3a2840" opacity="0.5"/>
+              <circle cx="8" cy="16" r="0.4" fill="#3a2840" opacity="0.7"/>
+            </pattern>
+          </defs>
+          <rect width="200" height="200" fill="url(#caveStone)"/>
+          <polygon points="0,0 0,30 25,15" fill="#0a0510"/>
+          <polygon points="200,0 200,30 175,15" fill="#0a0510"/>
+          <polygon points="0,200 0,170 25,185" fill="#0a0510"/>
+          <polygon points="200,200 200,170 175,185" fill="#0a0510"/>
+          <circle cx="40" cy="50" r="2" fill="#fd0" opacity="0.6"/>
+          <circle cx="160" cy="40" r="1.5" fill="#88aaff" opacity="0.6"/>
+          <circle cx="170" cy="150" r="2.5" fill="#fd0" opacity="0.5"/>
+          <circle cx="30" cy="160" r="1.8" fill="#88aaff" opacity="0.7"/>
+        </svg>
+        <svg class="mining-rock" viewBox="0 0 100 100">
+          <polygon points="50,10 80,25 95,55 80,85 50,95 20,85 5,55 20,25" fill="#605040" stroke="#3a2820" stroke-width="2"/>
+          <polygon points="50,10 60,30 50,40 30,30" fill="#705848"/>
+          <circle cx="35" cy="50" r="6" fill="#fd0"/>
+          <circle cx="68" cy="42" r="5" fill="#88aaff"/>
+          <circle cx="60" cy="68" r="4" fill="#cc4488"/>
+          <circle cx="40" cy="75" r="3" fill="#fd0"/>
+          <line x1="20" y1="45" x2="35" y2="55" stroke="#3a2820" stroke-width="0.5"/>
+          <line x1="55" y1="20" x2="65" y2="35" stroke="#3a2820" stroke-width="0.5"/>
+        </svg>
+      </div>
+      <div class="mining-foot">click the rock — earn bytes. ${state.daemons.mine.active?'<span style="color:#5fbf5f;">auto-mine: ON</span>':''}</div>`;
+    const cave = el.querySelector('#cave');
+    const rock = el.querySelector('.mining-rock');
+    rock.onclick = (e) => { e.stopPropagation(); mineClick(cave); render(); };
+    cave.onclick = (e) => mineClick(cave);
+  }
+
+  function mineClick(cave) {
+    const pick = PICK_LEVELS[Math.min(state.mining.pickLevel-1, PICK_LEVELS.length-1)];
+    const earn = pick.min + Math.floor(Math.random()*(pick.max-pick.min+1));
+    addBytes(earn);
+    state.mining.totalMined += earn;
+    state.stats.totalMined += earn;
+    if (state.mining.totalMined >= 100) grantAchievement('miner');
+    if (state.mining.totalMined >= 1000) grantAchievement('miner_pro');
+    // small chance of ore drop
+    if (Math.random() < 0.12) { addItem('ore', 1); makeToast(iconSVG('ore'), 'raw ore!'); }
+    mineSound();
+    save();
+    // pop animation
+    const rect = cave.getBoundingClientRect();
+    const pop = document.createElement('div');
+    pop.className = 'mining-pop';
+    pop.textContent = '+' + earn + ' B';
+    pop.style.left = (50 + Math.random()*40 - 20) + '%';
+    pop.style.top = '40%';
+    cave.appendChild(pop);
+    setTimeout(()=>pop.remove(), 1000);
+  }
+
+  render();
+  openWindow('mining', 'Mine', el);
+}
+
+// =========================================================
+// AUTOMATION APP
+// =========================================================
+const DAEMON_DEFS = [
+  { id:'harvest', name:'auto-harvest',  desc:'auto-harvests ready plots in the garden.',     unlock:'free',  icon:'sprout' },
+  { id:'mine',    name:'auto-mine',     desc:'mines slowly in the background. low yield.',  unlock:'free',  icon:'pickaxe' },
+  { id:'sell',    name:'auto-sell',     desc:'sells stockpiled items above a threshold.',   unlock:'mara2', icon:'market' },
+  { id:'fish',    name:'auto-fish',     desc:'pulls bytes from the aquarium when fed.',     unlock:'aqua',  icon:'aquarium' },
+  { id:'water',   name:'auto-water',    desc:'plants grow 25% faster.',                      unlock:'shop',  icon:'auto' },
+];
+
+function isDaemonUnlocked(id) {
+  if (id === 'harvest' || id === 'mine') return true;
+  if (id === 'sell') return state.flags.day2EmailSent;
+  if (id === 'fish') return state.aquarium.fishCount > 0;
+  if (id === 'water') return !!state.shopOwned['water_pkg'];
+  return false;
+}
+
+function openAutomation() {
+  const el = document.createElement('div'); el.className = 'auto-app';
+  function render() {
+    let html = `<div style="font-size:11px;margin-bottom:8px;padding:6px;background:#fff;border:1px inset #808080;">
+      <b>Automation</b> · daemons run while the game is open. set them up here or in the terminal.
+    </div>`;
+    for (const d of DAEMON_DEFS) {
+      const dst = state.daemons[d.id];
+      const unlocked = isDaemonUnlocked(d.id);
+      const cls = unlocked ? (dst.active ? 'active' : '') : 'locked';
+      let metaText = '';
+      if (d.id === 'sell' && unlocked) metaText = `target: ${state.daemons.sell.target} · keep ${state.daemons.sell.threshold}`;
+      if (d.id === 'mine' && unlocked && dst.active) metaText = '~1 byte / 5 sec';
+      if (d.id === 'water' && unlocked) metaText = '+25% growth speed';
+      html += `<div class="auto-row ${cls}">
+        ${iconSVG(d.icon)}
+        <div class="info">
+          <b>${d.name}</b>
+          <div class="desc">${d.desc}</div>
+          ${metaText ? `<div class="meta">${metaText}</div>` : ''}
+        </div>
+        ${unlocked
+          ? `<div class="toggle ${dst.active?'on':''}" data-id="${d.id}"></div>`
+          : `<span style="font-size:10px;color:#a00;min-width:50px;text-align:right;">locked</span>`}
+      </div>`;
+    }
+    html += `<div style="margin-top:10px;font-size:10px;color:#606060;">
+      tip: terminal — <code>daemon on harvest</code>, <code>daemon off mine</code>, <code>daemons</code>
+    </div>`;
+    el.innerHTML = html;
+    el.querySelectorAll('.toggle').forEach(t => {
+      t.onclick = () => { clickSound(); toggleDaemon(t.dataset.id); render(); };
+    });
+  }
+  render();
+  openWindow('automation', 'Automation', el);
+}
+
+function toggleDaemon(id) {
+  if (!isDaemonUnlocked(id)) { errorSound(); return; }
+  const d = state.daemons[id];
+  d.active = !d.active;
+  d.unlocked = true;
+  if (d.active) {
+    d.lastTickAt = Date.now();
+    grantAchievement('first_automation');
+  }
+  save();
+}
+
+// =========================================================
+// AQUARIUM APP
+// =========================================================
+function openAquarium() {
+  const el = document.createElement('div'); el.className = 'aqua-app';
+  function render() {
+    el.innerHTML = `
+      <div class="aqua-head">
+        <span><b>Aquarium</b> · fish: ${state.aquarium.fishCount}</span>
+        <span>fish tokens: ${state.inventory.fish_token||0}</span>
+      </div>
+      <div class="aqua-tank" id="tank">
+        ${renderFish()}
+        ${renderBubbles()}
+        <div class="aqua-bottom">
+          <svg width="20" height="18" style="left:20px;top:0;"><polygon points="0,18 10,4 20,18" fill="#a8a"/></svg>
+          <svg width="14" height="14" style="left:120px;top:4px;"><polygon points="0,14 7,2 14,14" fill="#888"/></svg>
+          <svg width="22" height="16" style="left:240px;top:2px;"><polygon points="0,16 11,4 22,16" fill="#aaa"/></svg>
+          <svg width="16" height="14" style="left:340px;top:4px;"><polygon points="0,14 8,2 16,14" fill="#a8a"/></svg>
+          <svg width="22" height="16" style="left:420px;top:2px;"><polygon points="0,16 11,4 22,16" fill="#888"/></svg>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px;align-items:center;">
+        <button class="btn primary" id="feedBtn" ${(state.bytes||0)<10?'disabled':''}>Feed (10 B → +1 fish)</button>
+        <button class="btn" id="claimBtn">Claim tokens</button>
+        ${state.daemons.fish.active?'<span style="color:#5fbf5f;font-weight:bold;">auto-fish ON</span>':''}
+      </div>`;
+    el.querySelector('#feedBtn').onclick = () => {
+      if ((state.bytes||0) < 10) return;
+      clickSound();
+      addBytes(-10);
+      state.aquarium.fishCount = Math.min(20, state.aquarium.fishCount+1);
+      state.aquarium.lastFedAt = Date.now();
+      bubbleSound();
+      if (state.aquarium.fishCount >= 1) grantAchievement('fishkeeper');
+      save(); render();
+    };
+    el.querySelector('#claimBtn').onclick = () => {
+      clickSound();
+      const tokens = state.inventory.fish_token || 0;
+      if (tokens === 0) { makeToast(iconSVG('fishtok'), 'no tokens to claim.'); return; }
+      // tokens are sold via market — this is just a label here
+      makeToast(iconSVG('fishtok'), `you have ${tokens} fish tokens. sell them at the market.`);
+    };
+    // animate fish positions
+    requestAnimationFrame(() => {
+      el.querySelectorAll('.fish-sprite').forEach((f, i) => {
+        f.style.left = (Math.random()*420) + 'px';
+        f.style.top = (20 + Math.random()*200) + 'px';
+      });
+    });
+  }
+  function renderFish() {
+    const colors = ['#ff8844','#ffd060','#88aaff','#aa88ff','#5fbf5f','#cc4488','#88ddcc'];
+    let out = '';
+    const n = Math.min(state.aquarium.fishCount, 12);
+    for (let i = 0; i < n; i++) {
+      const c = colors[i % colors.length];
+      const x = 20 + (i*60)%420;
+      const y = 30 + (i*80)%200;
+      out += `<svg class="fish-sprite" data-i="${i}" style="left:${x}px;top:${y}px;" viewBox="0 0 32 24">
+        <ellipse cx="14" cy="12" rx="10" ry="5" fill="${c}"/>
+        <polygon points="4,12 -2,6 -2,18" fill="${c}"/>
+        <circle cx="18" cy="11" r="1" fill="#000"/>
+        <circle cx="18" cy="11" r="0.4" fill="#fff"/>
+        <polygon points="22,12 28,8 28,16" fill="${c}" opacity="0.7"/>
+      </svg>`;
+    }
+    return out;
+  }
+  function renderBubbles() {
+    let out = '';
+    for (let i = 0; i < 5; i++) {
+      const x = 30 + Math.random()*420;
+      const dly = (Math.random()*4).toFixed(2);
+      out += `<svg class="bubble" style="position:absolute;left:${x}px;bottom:0;animation-delay:${dly}s;" width="6" height="6" viewBox="0 0 6 6">
+        <circle cx="3" cy="3" r="2" fill="none" stroke="#aaccff" stroke-width="0.5" opacity="0.6"/>
+      </svg>`;
+    }
+    return out;
+  }
+  render();
+  // fish wander
+  const wander = setInterval(() => {
+    el.querySelectorAll('.fish-sprite').forEach((f) => {
+      f.style.left = (10 + Math.random()*420) + 'px';
+      f.style.top = (20 + Math.random()*200) + 'px';
+    });
+  }, 5000);
+  const w = openWindow('aquarium', 'Aquarium', el);
+  w.el.querySelector('.x-btn').addEventListener('click', () => clearInterval(wander));
+  // click fish to catch
+  el.addEventListener('click', (e) => {
+    const f = e.target.closest('.fish-sprite');
+    if (!f) return;
+    if ((state.aquarium.fishCount||0) <= 0) return;
+    state.aquarium.fishCount--;
+    addItem('fish_token', 1);
+    bubbleSound();
+    makeToast(iconSVG('fishtok'), '+1 fish token');
+    save();
+    render();
+  });
+}
+
+// =========================================================
+// SHOP
+// =========================================================
+const SHOP_ITEMS = [
+  { id:'seed_basic_5',  cat:'seeds',     name:'5x basic seeds',   desc:'plant in the garden.',                  price:30,   icon:'sprout',  give:()=>{ state.garden.ownedSeeds.basic = (state.garden.ownedSeeds.basic||0)+5; }, repeatable:true },
+  { id:'seed_berry_3',  cat:'seeds',     name:'3x berry seeds',   desc:'120s grow. yields data berries.',       price:120,  icon:'berry',   require:()=>state.garden.unlocked.includes('berry'), give:()=>{ state.garden.ownedSeeds.berry = (state.garden.ownedSeeds.berry||0)+3; }, repeatable:true },
+  { id:'pick_iron',     cat:'tools',     name:'iron pickaxe',     desc:'mine 3–8 bytes per click.',             price:200,  icon:'pickaxe', require:()=>state.mining.pickLevel<2, give:()=>{ state.mining.pickLevel=Math.max(state.mining.pickLevel,2); state.flags.hasBoughtPick=true; } },
+  { id:'pick_crystal',  cat:'tools',     name:'crystal pickaxe',  desc:'mine 7–18 bytes per click.',            price:800,  icon:'pickaxe', require:()=>state.mining.pickLevel===2, give:()=>{ state.mining.pickLevel=Math.max(state.mining.pickLevel,3); } },
+  { id:'pick_admin',    cat:'tools',     name:'admin pickaxe',    desc:'15–35 bytes per click.',                price:3000, icon:'pickaxe', require:()=>state.mining.pickLevel===3, give:()=>{ state.mining.pickLevel=Math.max(state.mining.pickLevel,4); } },
+  { id:'water_pkg',     cat:'plugins',   name:'auto-water plug-in',desc:'unlocks auto-water (faster growth).',  price:500,  icon:'auto',    give:()=>{} },
+  { id:'wp_midnight',   cat:'themes',    name:'wallpaper: midnight',desc:'a darker night.',                     price:100,  icon:'settings',give:()=>{ state.settings.wallpaper='midnight'; } },
+  { id:'wp_teal',       cat:'themes',    name:'wallpaper: classic teal',desc:'iconic. boring. perfect.',        price:50,   icon:'settings',give:()=>{ state.settings.wallpaper='teal'; } },
+  { id:'whisper_pkg',   cat:'plugins',   name:'whisper.pkg',      desc:'unlocks the whisper command.',          price:1500, icon:'foryou',  require:()=>state.flags.hasFoundEel, give:()=>{} },
+];
+
+function openShop() {
+  const el = document.createElement('div'); el.className = 'shop-app';
+  let activeCat = 'seeds';
+  function render() {
+    const cats = ['seeds','tools','plugins','themes'];
+    let html = `<div class="shop-header"><span>SHOP</span><span>${state.bytes||0} B</span></div>
+      <div class="shop-tabs">${cats.map(c=>`<div class="shop-tab ${c===activeCat?'active':''}" data-cat="${c}">${c}</div>`).join('')}</div>`;
+    const visible = SHOP_ITEMS.filter(i=>i.cat===activeCat);
+    for (const it of visible) {
+      const owned = state.shopOwned[it.id] && !it.repeatable;
+      const reqOk = !it.require || it.require();
+      const can = !owned && reqOk && (state.bytes||0) >= it.price;
+      html += `<div class="shop-item ${owned?'owned':''} ${reqOk?'':'locked'}">
+        ${iconSVG(it.icon)}
+        <div class="info"><b>${it.name}${reqOk?'':' (locked)'}</b><div class="desc">${it.desc}</div></div>
+        <span class="price">${owned?'owned':it.price+' B'}</span>
+        <button class="btn buy-btn" data-id="${it.id}" ${can?'':'disabled'}>${owned?'✓':'Buy'}</button>
+      </div>`;
+    }
+    el.innerHTML = html;
+    el.querySelectorAll('.shop-tab').forEach(t => {
+      t.onclick = () => { clickSound(); activeCat = t.dataset.cat; render(); };
+    });
+    el.querySelectorAll('.buy-btn').forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.id;
+        const it = SHOP_ITEMS.find(x=>x.id===id);
+        if (!it) return;
+        if (state.shopOwned[id] && !it.repeatable) return;
+        if ((state.bytes||0) < it.price) return;
+        addBytes(-it.price);
+        if (!it.repeatable) state.shopOwned[id] = true;
+        if (it.give) it.give();
+        save(); renderWallpaper(); render(); renderTaskbar();
+        coinSound();
+        grantAchievement('first_purchase');
+      };
+    });
+  }
+  render();
+  openWindow('shop', 'Shop', el);
+}
+
+// =========================================================
+// INVENTORY / POCKET
+// =========================================================
+function openInventory() {
+  const el = document.createElement('div'); el.className = 'inv-app';
+  function render() {
+    const entries = Object.entries(state.inventory||{}).filter(([,n])=>n>0);
+    const seedEntries = Object.entries(state.garden.ownedSeeds||{}).filter(([,n])=>n>0).map(([k,n])=>['seed_'+k, n]);
+    const all = [...entries, ...seedEntries];
+    let html = `<div style="font-size:11px;margin-bottom:8px;">bytes: <b>${state.bytes||0}</b></div>`;
+    if (all.length === 0) html += `<div class="inv-empty">your pocket is empty.<br><br>plant something in the garden.</div>`;
+    else {
+      html += `<div class="inv-grid">`;
+      for (let i = 0; i < 24; i++) {
+        const e = all[i];
+        if (e) {
+          const k = e[0];
+          const icon = k.startsWith('seed_') ? (SEED_TYPES[k.slice(5)]?.icon||'sprout') : (ITEMS[k]?.icon||'notepad');
+          html += `<div class="inv-slot" title="${k}">${iconSVG(icon)}<span class="qty">${e[1]}</span></div>`;
+        } else html += `<div class="inv-slot"></div>`;
+      }
+      html += `</div>`;
+    }
+    el.innerHTML = html;
+  }
+  render();
+  openWindow('inv', 'Pocket', el);
+}
+
+function addItem(key, n=1) { state.inventory = state.inventory||{}; state.inventory[key]=(state.inventory[key]||0)+n; save(); }
+function addBytes(n) { state.bytes = Math.max(0, (state.bytes||0)+n); if (n>0) state.stats.totalBytesEarned+=n; save(); renderTaskbar(); }
+
+// =========================================================
+// TERMINAL (slimmer, automation-focused)
+// =========================================================
+function openTerminal() {
+  state.flags.hasOpenedTerminal = true; save();
+  grantAchievement('first_terminal');
+  const wrap = document.createElement('div'); wrap.className = 'term-app';
+  const out = document.createElement('div'); out.className = 'terminal';
+  const inputRow = document.createElement('div'); inputRow.className = 'term-input-row';
+  const promptSpan = document.createElement('span');
+  const input = document.createElement('input'); input.type='text'; input.autocomplete='off'; input.spellcheck=false;
+  inputRow.appendChild(promptSpan); inputRow.appendChild(input);
+  wrap.appendChild(out); wrap.appendChild(inputRow);
+
+  const cmdHistory = []; let histIdx = -1;
+  function setPrompt() { promptSpan.textContent = `guest@home:${state.terminal.cwd}$ `; }
+  function write(line, cls) {
+    const div = document.createElement('div');
+    if (cls) div.className = cls;
+    div.textContent = line;
+    out.appendChild(div); out.scrollTop = out.scrollHeight;
+  }
+  function reply(t, cls) { for (const l of t.split('\n')) { write(l, cls); state.terminal.historyLines.push(l); } }
+  function replyHTML(html) { const d=document.createElement('div'); d.innerHTML=html; out.appendChild(d); state.terminal.historyLines.push(d.textContent); out.scrollTop=out.scrollHeight; }
+
+  for (const h of state.terminal.historyLines) {
+    if (h.startsWith('> ')) write(h, 'term-prompt'); else write(h);
+  }
+  if (state.terminal.historyLines.length === 0) {
+    write('terminal v0.5 — for daemons, files, and small chores.');
+    write('type `help` for commands. apps run the rest of the show.');
+    write('');
+    state.terminal.historyLines.push('terminal v0.5 — for daemons, files, and small chores.', 'type `help` for commands. apps run the rest of the show.', '');
+  }
+  setPrompt();
+
+  function run(raw) {
+    const line = raw.trim();
+    if (line) cmdHistory.push(line); histIdx = cmdHistory.length;
+    write('> '+line, 'term-prompt');
+    state.terminal.historyLines.push('> '+line);
+    if (!line) { setPrompt(); save(); return; }
+    softClick();
+    const [cmd, ...args] = line.split(/\s+/);
+
+    switch (cmd.toLowerCase()) {
+      case 'help': {
+        reply('available commands:');
+        reply('  help              this list');
+        reply('  daemon on <name>  enable an automation');
+        reply('  daemon off <name> disable one');
+        reply('  daemon set <k> <v> configure (sell target/threshold)');
+        reply('  daemons           list all daemons + status');
+        reply('  look [-a]         show contents of the current folder');
+        reply('  read <file>       read a file');
+        reply('  go <folder>       move into a folder');
+        reply('  tree              show everything in folder');
+        reply('  scan              list running processes');
+        reply('  run <file>        run an executable (e.g. gift.dat)');
+        reply('  inv               show your pocket');
+        reply('  open <app>        open an app (garden|market|mine|aquarium|shop)');
+        reply('  clear             clear the screen');
+        replyHTML('  <span class="term-locked">whisper           [locked]</span>');
+        reply('');
+        break;
+      }
+      case 'daemon': {
+        const sub = args[0];
+        if (sub === 'on' || sub === 'off') {
+          const id = args[1];
+          if (!state.daemons[id]) { reply('daemon: unknown — ' + id, 'term-error'); errorSound(); break; }
+          if (sub === 'on' && !isDaemonUnlocked(id)) { reply('daemon: ' + id + ' is locked.', 'term-warn'); break; }
+          state.daemons[id].active = (sub === 'on');
+          state.daemons[id].unlocked = true;
+          if (sub === 'on') { state.daemons[id].lastTickAt = Date.now(); grantAchievement('first_automation'); }
+          save();
+          reply('daemon ' + id + ' → ' + (sub==='on'?'ON':'OFF'), 'term-special');
+        } else if (sub === 'set') {
+          const k = args[1], v = args[2];
+          if (k === 'target') { state.daemons.sell.target = v; reply('daemon sell target → ' + v, 'term-special'); }
+          else if (k === 'threshold') { state.daemons.sell.threshold = parseInt(v) || 5; reply('daemon sell threshold → ' + state.daemons.sell.threshold, 'term-special'); }
+          else reply('daemon set: unknown key — ' + k, 'term-error');
+          save();
+        } else { reply('usage: daemon on <name> | daemon off <name> | daemon set target <item> | daemon set threshold <n>', 'term-warn'); }
+        break;
+      }
+      case 'daemons': case 'auto': {
+        reply('daemons:');
+        for (const d of DAEMON_DEFS) {
+          const dst = state.daemons[d.id];
+          const unlocked = isDaemonUnlocked(d.id);
+          const sym = !unlocked ? '◌ locked' : (dst.active ? '● ON' : '○ off');
+          const cls = !unlocked ? 'term-locked' : (dst.active ? 'term-special' : '');
+          reply('  ' + d.id.padEnd(10) + ' ' + sym, cls);
+        }
+        if (state.daemons.sell.unlocked) reply('  (sell target: ' + state.daemons.sell.target + ', keep ' + state.daemons.sell.threshold + ')');
+        break;
+      }
+      case 'open': {
+        const app = (args[0]||'').toLowerCase();
+        const map = { garden:openGarden, market:openMarket, mine:openMining, mining:openMining, aquarium:openAquarium, fish:openAquarium, shop:openShop, automation:openAutomation, auto:openAutomation, inv:openInventory, pocket:openInventory };
+        if (map[app]) { map[app](); reply('opened ' + app + '.'); }
+        else reply('open: unknown app: ' + app, 'term-error');
+        break;
+      }
+      case 'look': case 'ls': {
+        const showHidden = args.includes('-a');
+        const cwd = state.terminal.cwd;
+        const entries = listDir(cwd, showHidden);
+        reply('you are in: ' + cwd); reply('');
+        if (entries.length === 0) reply('  (empty)');
+        for (const e of entries) {
+          let label = e.name;
+          if (e.type === 'dir') label += '/';
+          if (e.locked) label += '   (locked)';
+          reply('  ' + label, e.hidden ? 'term-locked' : null);
+        }
+        break;
+      }
+      case 'tree': {
+        state.flags.hasRunTree = true;
+        reply(state.terminal.cwd);
+        treePrint(state.terminal.cwd, '');
+        if (state.terminal.cwd === '/home/guest' && !state.flags.hasFoundEel) {
+          reply(''); reply('(you found a hidden folder: .eel/)', 'term-special');
+          state.flags.hasFoundEel = true; grantAchievement('found_eel'); save();
+        }
+        break;
+      }
+      case 'read': case 'cat': {
+        if (!args[0]) { reply('read: needs a filename.', 'term-error'); errorSound(); break; }
+        const t = resolvePath(args[0]); const node = state.fs[t];
+        if (!node) { reply('read: no such file: ' + args[0], 'term-error'); errorSound(); break; }
+        if (node.type === 'dir') { reply('read: that is a folder.', 'term-error'); break; }
+        if (node.kind === 'text') { reply(''); reply(node.content); reply(''); }
+        else if (node.kind === 'gift') reply('it is a small program. run it: `run gift.dat`.');
+        else reply('cannot read this file.');
+        break;
+      }
+      case 'go': case 'cd': {
+        if (!args[0]) { reply('go: needs a destination.', 'term-error'); break; }
+        const t = resolvePath(args[0]); const node = state.fs[t];
+        if (!node) { reply('go: no such folder: ' + args[0], 'term-error'); errorSound(); break; }
+        if (node.type !== 'dir') { reply('go: not a folder.', 'term-error'); break; }
+        if (node.locked) { reply('go: permission denied.', 'term-warn'); break; }
+        state.terminal.cwd = t;
+        if (t === '/home/guest/.eel') grantAchievement('found_eel');
+        setPrompt();
+        break;
+      }
+      case 'scan': case 'ps': {
+        reply('PID    NAME                STATUS   CPU');
+        reply('001    system.kernel       running  2%');
+        reply('012    mail.daemon         running  0%');
+        reply('024    garden.tick         running  1%');
+        reply('033    market.feed         running  0%');
+        reply('044    wallpaper.render    running  3%');
+        reply('051    mara.bot            running  ?');
+        replyHTML('<span class="term-ghost">000    ghost.daemon        frozen   ??</span>');
+        for (const d of DAEMON_DEFS) {
+          if (state.daemons[d.id].active) reply('1' + Math.floor(Math.random()*99).toString().padStart(2,'0') + '    ' + d.id + '.svc           running  1%');
+        }
+        if (state.flags.petSpawned) reply('091    cat.exe             happy    1%');
+        replyHTML('<span class="term-locked">???    whisper.svc         STOPPED  -</span>');
+        grantAchievement('curious_scan');
+        break;
+      }
+      case 'run': {
+        if (!args[0]) { reply('run: needs a file.', 'term-error'); errorSound(); break; }
+        const t = resolvePath(args[0]); const node = state.fs[t] || state.fs[resolvePath('/home/guest/'+args[0])];
+        if (!node) { reply('run: no such program.', 'term-error'); errorSound(); break; }
+        if (node.kind === 'gift') {
+          reply(''); reply('running gift.dat ...', 'term-special');
+          reply('decompressing eel.archive ...');
+          reply('decoding image data ...');
+          reply('extracting cat.frame ...'); reply('');
+          reply('the cat is yours.', 'term-special'); reply('');
+          state.flags.hasRanGift = true;
+          spawnPet();
+          delete state.fs['/home/guest/gift.dat'];
+          save(); renderDesktopIcons();
+        } else reply('run: not executable.', 'term-error');
+        break;
+      }
+      case 'inv': case 'pocket': {
+        const e = Object.entries(state.inventory||{}).filter(([,n])=>n>0);
+        if (e.length === 0) reply('your pocket is empty.');
+        else { reply('pocket:'); for (const [k,v] of e) reply('  ' + k + ' x ' + v); }
+        reply('bytes: ' + (state.bytes||0));
+        break;
+      }
+      case 'clear': { out.innerHTML = ''; state.terminal.historyLines = []; break; }
+      case 'whoami': { reply('guest, for now.', 'term-special'); break; }
+      case 'whisper': {
+        if (state.shopOwned['whisper_pkg']) {
+          if (!args[0]) reply('whisper: target?', 'term-special');
+          else if (args.join(' ').toLowerCase().includes('to the box')) {
+            reply(''); reply('the box hears you.', 'term-ghost');
+            reply('it does not know what to say back yet.', 'term-ghost'); reply('');
+            glitchSound(); flashScreen(); grantAchievement('whisper');
+          } else reply('whisper: target not recognized.', 'term-warn');
+        } else reply('whisper: locked. (look in the shop.)', 'term-locked');
+        break;
+      }
+      case 'sudo': { reply('sudo: not in this house.', 'term-warn'); break; }
+      case 'rm': { reply('rm: deletion is locked. (mara asked.)', 'term-warn'); break; }
+      case 'about': { reply(ABOUT_TEXT); break; }
+      default: { reply('command not found: ' + cmd, 'term-error'); errorSound(); }
+    }
+    save(); setPrompt();
+  }
+
+  function treePrint(path, indent) {
+    const entries = listDir(path, true);
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const last = i === entries.length-1;
+      const branch = indent + (last ? '└── ' : '├── ');
+      const cls = e.hidden ? 'term-locked' : (e.locked ? 'term-warn' : '');
+      let label = e.name; if (e.type === 'dir') label += '/'; if (e.locked) label += ' (locked)';
+      reply(branch + label, cls);
+      if (e.type === 'dir' && !e.locked) {
+        const sub = path === '/' ? '/'+e.name : path+'/'+e.name;
+        treePrint(sub, indent + (last ? '    ' : '│   '));
+      }
+    }
+  }
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const v = input.value; input.value = ''; run(v); }
+    else if (e.key === 'ArrowUp') {
+      if (cmdHistory.length === 0) return;
+      histIdx = Math.max(0, histIdx-1); input.value = cmdHistory[histIdx]||''; e.preventDefault();
+    } else if (e.key === 'ArrowDown') {
+      if (cmdHistory.length === 0) return;
+      histIdx = Math.min(cmdHistory.length, histIdx+1); input.value = cmdHistory[histIdx]||''; e.preventDefault();
+    }
+  });
+  openWindow('terminal', 'Terminal', wrap);
+  setTimeout(() => input.focus(), 50);
+}
+
+function listDir(path, includeHidden) {
+  const out = []; const prefix = path === '/' ? '/' : path + '/';
+  const seen = new Set();
+  for (const k of Object.keys(state.fs)) {
+    if (k === path || !k.startsWith(prefix)) continue;
+    const rest = k.slice(prefix.length);
+    const name = rest.split('/')[0];
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const fp = prefix + name;
+    const node = state.fs[fp];
+    if (!node) continue;
+    if (node.hidden && !includeHidden) continue;
+    out.push({ name, type:node.type, locked:node.locked, hidden:node.hidden });
+  }
+  out.sort((a,b) => a.type !== b.type ? (a.type==='dir'?-1:1) : a.name.localeCompare(b.name));
+  return out;
+}
+function resolvePath(arg) {
+  if (arg.startsWith('/')) return normPath(arg);
+  if (arg === '..') {
+    const cwd = state.terminal.cwd;
+    if (cwd === '/' || cwd === '/home') return '/';
+    const parts = cwd.split('/').filter(Boolean); parts.pop();
+    return '/' + parts.join('/');
+  }
+  if (arg === '.') return state.terminal.cwd;
+  return normPath((state.terminal.cwd === '/' ? '' : state.terminal.cwd) + '/' + arg);
+}
+function normPath(p) {
+  const parts = p.split('/').filter(Boolean); const stk = [];
+  for (const s of parts) { if (s === '..') stk.pop(); else if (s !== '.') stk.push(s); }
+  return '/' + stk.join('/');
+}
+
+// =========================================================
+// FILES / NOTEPAD / RECYCLE / TASKMGR / SETTINGS / ABOUT / ACH
+// =========================================================
+function openFiles(path) {
+  const cur = { path, showHidden:false };
+  const el = document.createElement('div'); el.className = 'files-app';
+  function render() {
+    const entries = listDir(cur.path, cur.showHidden);
+    el.innerHTML = `
+      <div class="files-toolbar">
+        <button class="btn" id="upBtn">↑ Up</button>
+        <button class="btn" id="homeBtn">Home</button>
+        <button class="btn" id="hiddenBtn">${cur.showHidden?'Hide':'Show'} hidden</button>
+      </div>
+      <div class="files-path">${cur.path}</div>
+      <div class="files-list" id="filesList"></div>`;
+    const list = el.querySelector('#filesList');
+    for (const e of entries) {
+      const it = document.createElement('div');
+      it.className = 'file-item' + (e.locked?' locked':'');
+      const svgKind = e.type === 'dir' ? 'files' : 'notepad';
+      it.innerHTML = `${iconSVG(svgKind)}<div class="file-lbl">${e.name}${e.type==='dir'?'/':''}</div>`;
+      it.onclick = () => {
+        clickSound();
+        const t = (cur.path === '/' ? '' : cur.path) + '/' + e.name;
+        const n = state.fs[t]; if (!n) return;
+        if (n.type === 'dir') { if (n.locked) { openDialog('access denied','this folder is locked.'); errorSound(); return; } cur.path = t; render(); }
+        else if (n.kind === 'text') openTextViewer(e.name, n.content);
+      };
+      list.appendChild(it);
+    }
+    el.querySelector('#upBtn').onclick = () => {
+      clickSound();
+      if (cur.path === '/') return;
+      const parts = cur.path.split('/').filter(Boolean); parts.pop();
+      cur.path = '/' + parts.join('/'); if (cur.path === '/') cur.path = '/'; render();
+    };
+    el.querySelector('#homeBtn').onclick = () => { clickSound(); cur.path = '/home/guest'; render(); };
+    el.querySelector('#hiddenBtn').onclick = () => { clickSound(); cur.showHidden = !cur.showHidden; render(); };
+  }
+  render();
+  openWindow('files', 'Files', el);
+}
+
+function openNotepad() {
+  const el = document.createElement('div'); el.className = 'notepad-app';
+  let viewing = null;
+  const notes = [
+    { id:'01', title:'01 — things to remember', content:NOTE_01 },
+    { id:'02', title:'02 — for the new arrival', content:NOTE_02 },
+    { id:'03', title:'03 — for whoever finds this', content:NOTE_03 },
+  ];
+  function render() {
+    if (viewing) {
+      const n = notes.find(x=>x.id===viewing);
+      el.innerHTML = `<span class="note-back">← back</span>\n\n${escapeHtml(n.content)}`;
+      el.querySelector('.note-back').onclick = () => { softClick(); viewing = null; render(); };
+    } else {
+      el.innerHTML = `<div class="note-list">${notes.map(n=>`<div class="note-link" data-id="${n.id}">${n.title}</div>`).join('')}</div>`;
+      el.querySelectorAll('.note-link').forEach(it => { it.onclick = () => { softClick(); viewing = it.dataset.id; render(); }; });
+    }
+  }
+  render();
+  openWindow('notepad', 'Notepad', el);
+}
+
+function openRecycle() {
+  const el = document.createElement('div'); el.className = 'recycle-app';
+  function render() {
+    const visible = state.recycleBin.filter(it => !it.hidden || state.flags.hasRunTree);
+    el.innerHTML = `<div style="margin-bottom:8px;font-size:11px;color:#404040;">${visible.length} item(s)</div><div class="files-list" id="recyList"></div>`;
+    const list = el.querySelector('#recyList');
+    for (const item of visible) {
+      const it = document.createElement('div');
+      it.className = 'file-item';
+      const svg = item.kind === 'cat' ? 'cat' : item.kind === 'locked' ? 'foryou' : 'notepad';
+      it.innerHTML = `${iconSVG(svg)}<div class="file-lbl">${item.name}</div>`;
+      it.onclick = () => {
+        clickSound();
+        if (item.kind === 'text') openTextViewer(item.name, item.content);
+        else if (item.kind === 'cat') openCatViewer();
+        else if (item.kind === 'locked') { openDialog('?', 'permission denied: requires whisper.'); errorSound(); }
+      };
+      list.appendChild(it);
+    }
+  }
+  render();
+  openWindow('recycle', 'Recycle Bin', el);
+}
+
+function openTaskMgr() {
+  const el = document.createElement('div'); el.className = 'taskmgr';
+  function render() {
+    const procs = [
+      { pid:'001', name:'system.kernel', status:'running', cpu:'2%' },
+      { pid:'012', name:'mail.daemon', status:'running', cpu:'0%' },
+      { pid:'024', name:'garden.tick', status:'running', cpu:'1%' },
+      { pid:'033', name:'market.feed', status:'running', cpu:'0%' },
+      { pid:'044', name:'wallpaper.render', status:'running', cpu:'3%' },
+      { pid:'051', name:'mara.bot', status:'running', cpu:'?' },
+      { pid:'000', name:'ghost.daemon', status:'frozen', cpu:'??', cls:'ghost' },
+    ];
+    for (const d of DAEMON_DEFS) {
+      if (state.daemons[d.id].active) procs.push({ pid:'1'+Math.floor(Math.random()*99).toString().padStart(2,'0'), name:d.id+'.svc', status:'running', cpu:'1%' });
+    }
+    if (state.flags.petSpawned) procs.push({ pid:'091', name:'cat.exe', status:'happy', cpu:'1%' });
+    procs.push({ pid:'???', name:'whisper.svc', status:'STOPPED', cpu:'-', cls:'frozen' });
+    let html = `
+      <div class="tm-head"><span>Processes:</span><span class="pill">${procs.length}</span>
+      <span style="margin-left:auto;">CPU: <span class="pill">${5+Math.floor(Math.random()*4)}%</span></span></div>
+      <div class="tm-table">
+      <div class="tm-row hdr"><span>name</span><span>status</span><span>pid</span><span>cpu</span></div>`;
+    for (const p of procs) {
+      const sCls = p.status === 'running' || p.status === 'happy' ? 'tm-status-running' : 'tm-status-stopped';
+      html += `<div class="tm-row ${p.cls||''}"><span>${p.name}</span><span class="${sCls}">${p.status}</span><span>${p.pid}</span><span>${p.cpu}</span></div>`;
+    }
+    html += `</div><div style="padding:8px;display:flex;gap:6px;justify-content:flex-end;"><button class="btn" id="endProcBtn">End Process</button></div>`;
+    el.innerHTML = html;
+    el.querySelector('#endProcBtn').onclick = () => {
+      errorSound(); openDialog('cannot end process', 'permission denied: ghost.daemon cannot be terminated.');
+      grantAchievement('tried_to_kill_ghost');
+    };
+  }
+  render(); setInterval(render, 4000);
+  openWindow('taskmgr', 'Tasks', el);
+}
+
+function openSettings() {
+  const el = document.createElement('div'); el.className = 'settings-app';
+  function render() {
+    el.innerHTML = `
+      <div class="settings-section">
+        <h3>wallpaper</h3>
+        <div class="wallpaper-options">
+          <div class="wallpaper-option ${state.settings.wallpaper==='pixelcity'?'selected':''}" data-wp="pixelcity" style="background:linear-gradient(180deg,#0a0518,#3a1f50);"></div>
+          <div class="wallpaper-option ${state.settings.wallpaper==='teal'?'selected':''}" data-wp="teal" style="background:#008080;"></div>
+          <div class="wallpaper-option ${state.settings.wallpaper==='midnight'?'selected':''}" data-wp="midnight" style="background:#0a0512;"></div>
+        </div>
+      </div>
+      <div class="settings-section"><h3>system</h3>
+        <div class="settings-row"><label><input type="checkbox" id="soundChk" ${state.settings.sound?'checked':''}/> sound</label></div>
+        <div class="settings-row"><label><input type="checkbox" id="crtChk" ${state.settings.crt?'checked':''}/> CRT scanlines</label></div>
+      </div>
+      <div class="settings-section"><h3>danger</h3>
+        <div class="settings-row"><button class="btn" id="resetBtn" style="color:#a00;">Reset save (wipe everything)</button></div>
+      </div>`;
+    el.querySelectorAll('.wallpaper-option').forEach(o => {
+      o.onclick = () => { clickSound(); state.settings.wallpaper = o.dataset.wp; save(); renderWallpaper(); render(); };
+    });
+    el.querySelector('#soundChk').onchange = e => { state.settings.sound = e.target.checked; save(); renderTaskbar(); if (state.settings.sound) dingSound(); };
+    el.querySelector('#crtChk').onchange = e => {
+      state.settings.crt = e.target.checked; save();
+      document.getElementById('crt').style.display = state.settings.crt?'block':'none';
+      document.getElementById('vignette').style.display = state.settings.crt?'block':'none';
+    };
+    el.querySelector('#resetBtn').onclick = () => {
+      openDialog('reset save', 'this will wipe everything. are you sure?', [
+        { label:'Cancel', action:()=>{} },
+        { label:'Reset', action:()=>{ localStorage.removeItem(STATE_KEY); location.reload(); } },
+      ]);
+    };
+  }
+  render();
+  openWindow('settings', 'Settings', el);
+}
+
+function openAbout() {
+  const el = document.createElement('div'); el.className = 'about-app';
+  el.innerHTML = `<div class="logo">untitled</div><div class="ver">v0.5 · prototype</div><hr>
+    <div style="white-space:pre-line;">${escapeHtml(ABOUT_TEXT)}</div><hr>
+    <div style="color:#606060;font-size:10px;">
+      sessions: ${state.meta.sessions} · bytes: ${state.bytes||0}<br>
+      total mined: ${state.stats.totalMined||0} · total sold: ${state.stats.totalSold||0}
+    </div>`;
+  openWindow('about', 'About', el);
+}
+
+const ACHIEVEMENTS = [
+  { id:'hello_world', icon:'about', label:'Hello, world.', desc:'logged in for the first time.' },
+  { id:'first_terminal', icon:'terminal', label:'A different way to talk', desc:'opened the terminal.' },
+  { id:'first_plant', icon:'sprout', label:'Planted', desc:'put something in the ground.' },
+  { id:'first_harvest', icon:'sprout', label:'It worked', desc:'harvested your first crop.' },
+  { id:'first_sale', icon:'market', label:'First sale', desc:'sold something at the market.' },
+  { id:'merchant', icon:'market', label:'Merchant', desc:'sold 50+ items total.' },
+  { id:'miner', icon:'pickaxe', label:'Loose change', desc:'mined 100 bytes.' },
+  { id:'miner_pro', icon:'pickaxe', label:'Pro miner', desc:'mined 1000 bytes.' },
+  { id:'fishkeeper', icon:'aquarium', label:'Fishkeeper', desc:'fed the aquarium.' },
+  { id:'first_purchase', icon:'shop', label:'Buyer', desc:'bought something.' },
+  { id:'first_automation', icon:'auto', label:'Hands free', desc:'turned on a daemon.' },
+  { id:'curious_scan', icon:'taskmgr', label:'Curious', desc:'looked at what was running.' },
+  { id:'tried_to_kill_ghost', icon:'taskmgr', label:'Can\'t kill what\'s not there', desc:'tried to end ghost.daemon.' },
+  { id:'found_eel', icon:'files', label:'Eel\'s ghost', desc:'found a folder you weren\'t shown.' },
+  { id:'persistent', icon:'shutdown', label:'Persistent', desc:'tried admin too many times.' },
+  { id:'whisper', icon:'foryou', label:'It heard you', desc:'said something to the box.' },
+  { id:'pet_owner', icon:'cat', label:'Pet owner', desc:'gave the cat a home.' },
+  { id:'returned', icon:'shutdown', label:'You came back', desc:'logged in twice.' },
+];
+
+function grantAchievement(id) {
+  if (state.achievements[id]) return;
+  state.achievements[id] = Date.now();
+  const a = ACHIEVEMENTS.find(x=>x.id===id);
+  if (a) makeToast(iconSVG(a.icon), 'achievement: ' + a.label);
+  dingSound(); save();
+}
+function openAchievements() {
+  const el = document.createElement('div'); el.className = 'ach-app';
+  const got = ACHIEVEMENTS.filter(a=>state.achievements[a.id]).length;
+  let html = `<div style="margin-bottom:8px;font-weight:bold;">discoveries: ${got} / ${ACHIEVEMENTS.length}</div>`;
+  for (const a of ACHIEVEMENTS) {
+    const has = state.achievements[a.id];
+    html += `<div class="ach-row ${has?'':'locked'}">${iconSVG(a.icon)}<div class="lbl"><b>${has?a.label:'???'}</b><div class="desc">${has?a.desc:'(undiscovered)'}</div></div></div>`;
+  }
+  el.innerHTML = html;
+  openWindow('achievements', 'Achievements', el);
+}
+
+// =========================================================
+// VIEWERS
+// =========================================================
+function openTextViewer(title, content) {
+  const el = document.createElement('div'); el.className = 'text-viewer'; el.textContent = content;
+  openWindow('viewer-'+Math.random().toString(36).slice(2,7), title, el);
+}
+function openCatViewer() {
+  const el = document.createElement('div'); el.className = 'cat-viewer';
+  el.innerHTML = `${iconSVG('cat')}<div class="cap">cat.gif — 1 frame</div>`;
+  setTimeout(() => {
+    const svg = el.querySelector('svg');
+    setTimeout(() => { svg.style.opacity = '0.25'; meowSound(); }, 1400);
+    setTimeout(() => { svg.style.opacity = '1'; }, 1500);
+  }, 200);
+  openWindow('cat-'+Date.now(), 'cat.gif', el);
+}
+function openDialog(title, body, actions) {
+  const el = document.createElement('div'); el.className = 'dialog';
+  const acts = actions || [{ label:'OK', action:()=>{} }];
+  el.innerHTML = `<div class="body">${escapeHtml(body)}</div><div class="actions">${acts.map((a,i)=>`<button class="btn" data-i="${i}">${escapeHtml(a.label)}</button>`).join('')}</div>`;
+  const id = 'dlg-'+Math.random().toString(36).slice(2,7);
+  openWindow(id, title, el, { x:window.innerWidth/2-150, y:window.innerHeight/2-80 });
+  el.querySelectorAll('button').forEach(b => {
+    b.onclick = () => { clickSound(); acts[parseInt(b.dataset.i)].action(); closeWindow(id); };
+  });
+}
+
+// =========================================================
+// AMBIENT EVENTS
+// =========================================================
+function flashScreen() { document.body.classList.add('flicker'); setTimeout(()=>document.body.classList.remove('flicker'), 220); }
+
+function spawnForYou() {
+  if (state.flags.forYouSpawned) return;
+  state.flags.forYouSpawned = true;
+  state.desktopFiles.push({ label:'for_you.txt', body:FOR_YOU_TEXT, svg:'foryou', unread:true });
+  save(); glitchSound(); flashScreen();
+  setTimeout(() => { renderDesktopIcons(); makeToast(iconSVG('foryou'), 'something new appeared.'); }, 220);
+}
+
+function spawnPet() {
+  if (state.flags.petSpawned) return;
+  state.flags.petSpawned = true;
+  state.pet = { name:'cat', x:280+Math.floor(Math.random()*(window.innerWidth-380)), y:100+Math.floor(Math.random()*(window.innerHeight-200)) };
+  save(); renderPet(); meowSound(); setTimeout(meowSound, 200);
+  makeToast(iconSVG('cat'), 'a cat moved in.');
+  grantAchievement('pet_owner');
+}
+
+function makeToast(svgHtml, text) {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.innerHTML = svgHtml + '<span>' + escapeHtml(text) + '</span>';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4200);
+}
+
+// =========================================================
+// DAEMON TICK ENGINE
+// =========================================================
+function daemonTick() {
+  const now = Date.now();
+  // harvest daemon: every 2s, harvest any ready plot
+  if (state.daemons.harvest.active) {
+    for (const p of state.garden.plots) {
+      if (!p.seed) continue;
+      const seed = SEED_TYPES[p.seed]; if (!seed) continue;
+      if (now - p.plantedAt >= seed.growMs) {
+        p.seed = null; p.plantedAt = null;
+        addItem(seed.yields, 1); addBytes(15);
+        state.stats.totalHarvested++;
+        coinSound();
+      }
+    }
+  }
+  // mine daemon: 1 byte / 5s
+  if (state.daemons.mine.active) {
+    if (!state.daemons.mine.lastTickAt) state.daemons.mine.lastTickAt = now;
+    if (now - state.daemons.mine.lastTickAt > 5000) {
+      addBytes(1); state.mining.totalMined++; state.stats.totalMined++;
+      state.daemons.mine.lastTickAt = now;
+    }
+  }
+  // sell daemon
+  if (state.daemons.sell.active) {
+    const tgt = state.daemons.sell.target; const keep = state.daemons.sell.threshold;
+    const owned = state.inventory[tgt] || 0;
+    if (owned > keep) {
+      const sellN = owned - keep;
+      const price = state.market.prices[tgt] || ITEMS[tgt]?.basePrice || 10;
+      sellItems(tgt, sellN, price);
+    }
+  }
+  // fish daemon: convert fish to tokens slowly
+  if (state.daemons.fish.active && state.aquarium.fishCount > 0) {
+    if (!state.daemons.fish.lastTickAt) state.daemons.fish.lastTickAt = now;
+    if (now - state.daemons.fish.lastTickAt > 8000) {
+      addItem('fish_token', 1); state.daemons.fish.lastTickAt = now;
+    }
+  }
+  // water daemon: speeds up plants — applied on read by reducing plantedAt
+  if (state.daemons.water.active && state.shopOwned['water_pkg']) {
+    if (!state.daemons.water.lastTickAt) state.daemons.water.lastTickAt = now;
+    if (now - state.daemons.water.lastTickAt > 4000) {
+      for (const p of state.garden.plots) if (p.seed) p.plantedAt -= 1000; // shave 1s every 4s = 25% boost
+      state.daemons.water.lastTickAt = now;
+    }
+  }
+  save();
+}
+
+// =========================================================
+// CLOCK + DAY-N MAIL
+// =========================================================
+function tickClock() {
+  const d = new Date(); const h = d.getHours(); const m = d.getMinutes().toString().padStart(2,'0');
+  const ampm = h >= 12 ? 'PM' : 'AM'; const hh = ((h+11)%12+1);
+  document.getElementById('clock').textContent = hh + ':' + m + ' ' + ampm;
+}
+function checkDayMail() {
+  if (!state.flags.day2EmailSent && (state.meta.sessions||0) >= 2) {
+    state.mail.push({ id:'mara_day2', from:'M.', subject:'morning', body:MARA_DAY2, date:'today', read:false });
+    if (!state.garden.unlocked.includes('berry')) state.garden.unlocked.push('berry');
+    state.flags.day2EmailSent = true;
+    grantAchievement('returned'); save(); renderDesktopIcons();
+    setTimeout(() => makeToast(iconSVG('mail'), 'new mail from m.'), 1200);
+  }
+  if (!state.flags.day3EmailSent && (state.meta.sessions||0) >= 3) {
+    state.mail.push({ id:'mara_day3', from:'M.', subject:'re: doing fine', body:MARA_DAY3, date:'today', read:false });
+    if (!state.garden.unlocked.includes('crystal')) state.garden.unlocked.push('crystal');
+    // give some crystal seeds via Eel's hidden folder
+    state.garden.ownedSeeds.crystal = (state.garden.ownedSeeds.crystal||0)+2;
+    state.flags.day3EmailSent = true;
+    save(); renderDesktopIcons();
+    setTimeout(() => makeToast(iconSVG('mail'), 'mara wrote.'), 1200);
+  }
+}
+
+// =========================================================
+// STARTUP
+// =========================================================
+function enterDesktop() {
+  showScreen('desktop');
+  renderWallpaper();
+  document.getElementById('crt').style.display = state.settings.crt?'block':'none';
+  document.getElementById('vignette').style.display = state.settings.crt?'block':'none';
+  renderDesktopIcons();
+  renderStartMenu();
+  renderTaskbar();
+  if (state.flags.petSpawned && state.pet) renderPet();
+  startPetWander();
+  tickClock();
+  setInterval(tickClock, 30000);
+  setInterval(save, 5000);
+  setInterval(renderDesktopIcons, 2500);
+  setInterval(daemonTick, 1000);
+  setInterval(renderWallpaper, 60000); // refresh wallpaper for time-of-day shift
+  setInterval(fluctuatePrices, 30000);
+  if (!state.flags.forYouSpawned) {
+    const elapsed = Date.now() - state.meta.sessionStart;
+    setTimeout(spawnForYou, Math.max(2000, FOR_YOU_DELAY_MS - elapsed));
+  }
+  setTimeout(checkDayMail, 3000);
+}
+
+document.getElementById('startBtn').onclick = e => { e.stopPropagation(); clickSound(); toggleStart(); };
+document.addEventListener('click', e => { if (!e.target.closest('#startMenu') && !e.target.closest('#startBtn')) toggleStart(false); });
+document.getElementById('tbSoundIcon').onclick = e => {
+  e.stopPropagation();
+  state.settings.sound = !state.settings.sound; save(); renderTaskbar();
+  if (state.settings.sound) { ensureAudio(); dingSound(); }
+};
+
+const isReturning = state.meta.sessions > 0;
+bootSequence(isReturning);
+setupLogin();
+
+window.__game = {
+  state, save,
+  reset: () => { localStorage.removeItem(STATE_KEY); location.reload(); },
+  giveBytes: n => { addBytes(n); renderTaskbar(); },
+  giveItem: (k,n) => addItem(k,n),
+  spawnPet, spawnForYou,
+};
+</script>
+</body>
+</html>
